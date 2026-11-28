@@ -1,0 +1,2052 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
+<meta name="theme-color" content="#f3f4f9" id="metaTheme">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="密钥库">
+<meta name="format-detection" content="telephone=no">
+<title>密钥库 · API Key 管理器</title>
+<style>
+/* ============ 主题变量 ============ */
+:root{
+  --bg:#f3f4f9;
+  --bg-glass:rgba(243,244,249,.88);
+  --surface:#ffffff;
+  --surface-2:#f7f8fc;
+  --surface-3:#eef0f7;
+  --line:#e7e9f2;
+  --line-strong:#d5d9e6;
+  --text:#151821;
+  --text-2:#414959;
+  --muted:#78819354;
+  --muted-solid:#788193;
+  --accent:#5a55e0;
+  --accent-2:#8b5cf6;
+  --accent-ink:#ffffff;
+  --accent-soft:#eeecfe;
+  --danger:#d93a41;
+  --danger-soft:#fdecea;
+  --warn:#a85c07;
+  --warn-soft:#fdf0dd;
+  --ok:#0d9488;
+  --shadow-sm:0 1px 2px rgba(16,24,40,.05);
+  --shadow:0 2px 8px rgba(16,24,40,.06), 0 16px 32px -20px rgba(16,24,40,.35);
+  --r:16px;
+  --r-sm:11px;
+  --seg-on:#ffffff;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#0d0f14;
+  --bg-glass:rgba(13,15,20,.86);
+  --surface:#171a22;
+  --surface-2:#1c202a;
+  --surface-3:#232833;
+  --line:#282e3b;
+  --line-strong:#39414f;
+  --text:#e9ecf4;
+  --text-2:#b8c0d0;
+  --muted:#8a92a5;
+  --muted-solid:#8a92a5;
+  --accent:#8b87f7;
+  --accent-2:#a78bfa;
+  --accent-ink:#12102a;
+  --accent-soft:#221f3d;
+  --danger:#f2686e;
+  --danger-soft:#3a1c1f;
+  --warn:#e0a33f;
+  --warn-soft:#3a2c17;
+  --ok:#2dd4bf;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
+  --shadow:0 2px 8px rgba(0,0,0,.35), 0 16px 32px -20px rgba(0,0,0,.8);
+  --seg-on:#333a4a;
+  color-scheme:dark;
+}
+
+/* ============ 基础 ============ */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;height:100%}
+body{
+  margin:0;min-height:100%;
+  background:var(--bg);color:var(--text);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;
+  overscroll-behavior-y:none;
+}
+[hidden]{display:none!important}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none;padding:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+::selection{background:var(--accent-soft);color:var(--text)}
+
+/* ============ 通用控件 ============ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  height:44px;padding:0 16px;border-radius:var(--r-sm);
+  background:var(--surface-2);border:1px solid var(--line);
+  font-size:14.5px;font-weight:600;color:var(--text-2);
+  transition:transform .1s ease,opacity .15s;
+  user-select:none;
+}
+.btn:active{transform:scale(.975);opacity:.85}
+.btn-primary{background:linear-gradient(160deg,var(--accent),var(--accent-2));color:var(--accent-ink);border-color:transparent;box-shadow:0 8px 20px -10px var(--accent)}
+.btn-danger{background:var(--danger-soft);color:var(--danger);border-color:transparent}
+.btn-ghost{background:transparent}
+.btn-block{width:100%}
+.btn-sm{height:36px;padding:0 12px;font-size:13.5px;border-radius:10px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+
+.input,textarea.input,select.input{
+  width:100%;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:var(--r-sm);padding:12px 13px;font-size:15px;color:var(--text);
+  outline:none;transition:border-color .15s,box-shadow .15s;
+  -webkit-appearance:none;appearance:none;
+}
+.input::placeholder{color:var(--muted)}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+textarea.input{resize:vertical;min-height:76px;line-height:1.5}
+.input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;letter-spacing:.2px}
+select.input{background-image:linear-gradient(45deg,transparent 50%,var(--muted-solid) 50%),linear-gradient(135deg,var(--muted-solid) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:38px}
+
+.field{margin-bottom:14px}
+.field > label{display:block;font-size:12.5px;font-weight:600;color:var(--muted-solid);margin:0 0 7px 2px;letter-spacing:.3px}
+.field .hint{font-size:11.5px;color:var(--muted-solid);margin:6px 0 0 2px;line-height:1.5}
+
+.icon-btn{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  color:var(--text-2);background:transparent;transition:background .15s,transform .1s;
+}
+.icon-btn:active{transform:scale(.92);background:var(--surface-3)}
+.icon-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ============ 骨架 ============ */
+.screen{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.wrap{width:100%;max-width:580px;margin:0 auto;padding-left:16px;padding-right:16px}
+
+/* ============ 锁定页 ============ */
+.lock{
+  min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;
+  padding:32px 24px calc(32px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(120% 70% at 50% -10%, var(--accent-soft) 0%, transparent 62%),
+    var(--bg);
+}
+.lock-inner{width:100%;max-width:330px;text-align:center}
+.lock-logo{
+  width:66px;height:66px;margin:0 auto 20px;border-radius:20px;
+  display:grid;place-items:center;
+  background:linear-gradient(155deg,var(--accent),var(--accent-2));
+  box-shadow:0 16px 36px -16px var(--accent);
+}
+.lock-logo svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.lock h1{font-size:23px;font-weight:700;letter-spacing:-.3px;margin:0 0 7px}
+.lock-sub{font-size:13.5px;color:var(--muted-solid);margin:0 0 26px;line-height:1.6}
+.lock form{display:flex;flex-direction:column;gap:11px}
+.lock .input{text-align:center;height:52px;font-size:16px;border-radius:14px}
+.lock .input.pw{letter-spacing:.32em;font-size:17px}
+.lock .btn{height:50px;border-radius:14px;font-size:15.5px}
+.lock-note{font-size:12px;color:var(--muted-solid);margin:18px 0 0;line-height:1.7;min-height:20px}
+.lock-note.warnbox{
+  color:var(--warn);background:var(--warn-soft);border-radius:11px;padding:10px 12px;text-align:left;font-size:11.5px;
+}
+.lock-foot{margin-top:26px;font-size:11px;color:var(--muted-solid);opacity:.75;line-height:1.7}
+
+/* ============ 顶栏 ============ */
+.header{
+  position:sticky;top:0;z-index:30;
+  background:var(--bg-glass);
+  -webkit-backdrop-filter:saturate(180%) blur(18px);
+  backdrop-filter:saturate(180%) blur(18px);
+  border-bottom:1px solid transparent;
+  padding-top:env(safe-area-inset-top);
+  transition:border-color .2s;
+}
+.header.scrolled{border-bottom-color:var(--line)}
+.header-inner{padding-top:14px;padding-bottom:10px}
+.topbar{display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:11px;flex:1;min-width:0}
+.brand-logo{
+  width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;
+  background:linear-gradient(155deg,var(--accent),var(--accent-2));
+  box-shadow:0 6px 16px -8px var(--accent);
+}
+.brand-logo svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.brand-title{font-size:16.5px;font-weight:700;letter-spacing:-.2px;line-height:1.2}
+.brand-sub{font-size:11.5px;color:var(--muted-solid);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-actions{display:flex;gap:2px;flex:none}
+
+.searchwrap{position:relative;margin-top:12px}
+.searchwrap svg{
+  position:absolute;left:13px;top:50%;transform:translateY(-50%);
+  width:16px;height:16px;stroke:var(--muted-solid);fill:none;stroke-width:2;stroke-linecap:round;
+}
+.search{
+  width:100%;height:42px;border-radius:12px;border:1px solid var(--line);
+  background:var(--surface);padding:0 38px 0 38px;font-size:14.5px;outline:none;
+  transition:border-color .15s,box-shadow .15s;
+}
+.search::placeholder{color:var(--muted-solid)}
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.search:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.search-clear{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+  background:var(--surface-3);color:var(--muted-solid);
+}
+.search-clear svg{width:12px;height:12px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
+
+.chips{
+  display:flex;gap:7px;overflow-x:auto;padding:10px 16px 2px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  max-width:580px;margin:0 auto;
+}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;height:31px;padding:0 13px;border-radius:9px;font-size:13px;font-weight:600;
+  background:var(--surface);border:1px solid var(--line);color:var(--text-2);
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  transition:background .15s,color .15s,border-color .15s;
+}
+.chip:active{transform:scale(.96)}
+.chip.on{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
+.chip .cnt{font-size:11px;opacity:.6;font-weight:500}
+
+/* ============ 列表 ============ */
+.list{flex:1;padding-top:12px;padding-bottom:calc(108px + env(safe-area-inset-bottom))}
+.group-head{
+  font-size:11.5px;font-weight:700;color:var(--muted-solid);letter-spacing:.6px;
+  padding:14px 2px 7px;text-transform:uppercase;display:flex;align-items:center;gap:8px;
+}
+.group-head::after{content:"";flex:1;height:1px;background:var(--line)}
+
+.card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  padding:13px 13px 11px;margin-bottom:9px;box-shadow:var(--shadow-sm);
+  transition:transform .12s ease,border-color .15s;
+}
+.card:active{transform:scale(.993);border-color:var(--line-strong)}
+.card-head{display:flex;align-items:flex-start;gap:8px}
+.card-title{font-size:15px;font-weight:650;letter-spacing:-.1px;line-height:1.35;flex:1;min-width:0;
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.card-title .star{color:#f5a524;font-size:13px;line-height:1}
+.card-meta{font-size:12px;color:var(--muted-solid);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more-btn{
+  width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;
+  color:var(--muted-solid);margin:-3px -3px 0 0;
+}
+.more-btn:active{background:var(--surface-3)}
+.more-btn svg{width:16px;height:16px;fill:currentColor;stroke:none}
+
+.keyrow{
+  display:flex;align-items:center;gap:8px;margin-top:10px;
+  background:var(--surface-2);border-radius:10px;padding:8px 8px 8px 11px;
+}
+.hostrow{
+  display:flex;align-items:center;gap:8px;margin-top:10px;
+  background:var(--accent-soft);border:1px dashed var(--accent);
+  border-radius:10px;padding:7px 8px 7px 11px;
+}
+.hostrow .keytext{color:var(--accent);font-weight:600}
+.keytext{
+  flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12.5px;color:var(--text-2);letter-spacing:.2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.keytext.empty{color:var(--muted-solid);font-style:normal;font-family:inherit;font-size:12.5px}
+.mini{
+  flex:none;height:28px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:650;
+  background:var(--surface);border:1px solid var(--line);color:var(--text-2);
+  display:inline-flex;align-items:center;gap:4px;
+}
+.mini:active{background:var(--surface-3)}
+.mini.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
+.mini svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.tagsrow{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.tag{
+  font-size:11px;font-weight:600;padding:2.5px 8px;border-radius:7px;
+  background:var(--surface-3);color:var(--text-2);line-height:1.5;
+}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.danger{background:var(--danger-soft);color:var(--danger)}
+.tag.accent{background:var(--accent-soft);color:var(--accent)}
+
+/* ============ 空态 ============ */
+.empty{text-align:center;padding:52px 24px}
+.empty-ico{
+  width:68px;height:68px;margin:0 auto 16px;border-radius:22px;display:grid;place-items:center;
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-sm);
+}
+.empty-ico svg{width:28px;height:28px;stroke:var(--muted-solid);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.empty h3{font-size:15.5px;font-weight:650;margin:0 0 7px}
+.empty p{font-size:13px;color:var(--muted-solid);margin:0 auto;max-width:270px;line-height:1.7}
+.empty .btn{margin-top:18px}
+
+/* ============ FAB ============ */
+.fab-wrap{
+  position:fixed;left:0;right:0;bottom:0;z-index:35;
+  max-width:580px;margin:0 auto;padding:0 16px calc(16px + env(safe-area-inset-bottom));
+  pointer-events:none;display:flex;justify-content:flex-end;
+}
+.fab{
+  pointer-events:auto;width:56px;height:56px;border-radius:19px;
+  background:linear-gradient(155deg,var(--accent),var(--accent-2));
+  display:grid;place-items:center;
+  box-shadow:0 12px 26px -10px var(--accent), 0 2px 6px rgba(16,24,40,.14);
+  transition:transform .12s ease;
+}
+.fab:active{transform:scale(.93)}
+.fab svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}
+
+/* ============ 遮罩 / 底部面板 ============ */
+.backdrop{
+  position:fixed;inset:0;z-index:50;background:rgba(10,12,18,.44);
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+  opacity:0;pointer-events:none;transition:opacity .25s;
+}
+.backdrop.on{opacity:1;pointer-events:auto}
+
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:60;
+  max-width:580px;margin:0 auto;
+  background:var(--surface);border-radius:22px 22px 0 0;
+  box-shadow:0 -8px 40px rgba(10,12,18,.28);
+  transform:translateY(101%);
+  transition:transform .3s cubic-bezier(.32,.72,0,1);
+  max-height:92vh;display:flex;flex-direction:column;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.sheet.on{transform:translateY(0)}
+.sheet-grab{width:36px;height:4px;border-radius:3px;background:var(--line-strong);margin:9px auto 0;flex:none}
+.sheet-head{
+  display:flex;align-items:center;gap:10px;padding:12px 16px 10px;flex:none;
+  border-bottom:1px solid var(--line);
+}
+.sheet-head h2{font-size:16px;font-weight:700;margin:0;flex:1;letter-spacing:-.2px}
+.sheet-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px;flex:1}
+.sheet-foot{
+  padding:12px 16px calc(14px + env(safe-area-inset-bottom));flex:none;
+  border-top:1px solid var(--line);display:flex;gap:9px;background:var(--surface);
+}
+.sheet-foot .btn{flex:1}
+
+/* 详情 */
+.detail-hero{padding-bottom:4px}
+.detail-name{font-size:19px;font-weight:700;letter-spacing:-.3px;line-height:1.3;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.detail-sub{font-size:13px;color:var(--muted-solid);margin-top:5px}
+.detail-sub a{color:var(--accent);text-decoration:none;word-break:break-all}
+.kv{margin-top:16px;border-top:1px solid var(--line)}
+.kv-row{display:flex;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.kv-k{width:64px;flex:none;color:var(--muted-solid);font-size:12.5px}
+.kv-v{flex:1;min-width:0;word-break:break-word;color:var(--text-2)}
+.keybox{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+  padding:12px;margin-top:14px;
+}
+.keybox .lab{font-size:11.5px;font-weight:600;color:var(--muted-solid);margin-bottom:7px;display:flex;align-items:center;justify-content:space-between}
+.keybox .val{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;
+  color:var(--text);word-break:break-all;line-height:1.65;letter-spacing:.2px;
+}
+.keybox .val.hidden-val{color:var(--muted-solid);letter-spacing:2px}
+.keybox-actions{display:flex;gap:8px;margin-top:11px}
+.keybox-actions .btn{flex:1;height:38px;font-size:13px}
+
+/* 设置 */
+.set-group{margin-bottom:22px}
+.set-group-title{font-size:11.5px;font-weight:700;color:var(--muted-solid);letter-spacing:.6px;margin:0 0 8px 4px}
+.set-item{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  padding:13px 14px;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:var(--r-sm);margin-bottom:8px;transition:background .15s;
+}
+.set-item:active{background:var(--surface-3)}
+.set-item .si-ico{
+  width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none;
+  background:var(--surface);border:1px solid var(--line);
+}
+.set-item .si-ico svg{width:16px;height:16px;stroke:var(--text-2);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.set-item .si-body{flex:1;min-width:0;display:block}
+.set-item .si-title{display:block;font-size:14px;font-weight:600;line-height:1.35}
+.set-item .si-desc{display:block;font-size:11.5px;color:var(--muted-solid);margin-top:2px;line-height:1.5}
+.set-item .si-arrow{color:var(--muted-solid);font-size:16px;flex:none}
+.set-item.danger .si-title{color:var(--danger)}
+.set-item.danger .si-ico{background:var(--danger-soft);border-color:transparent}
+.set-item.danger .si-ico svg{stroke:var(--danger)}
+
+.seg{display:flex;background:var(--surface-3);border-radius:10px;padding:3px;gap:2px}
+.seg button{
+  flex:1;height:32px;border-radius:8px;font-size:12.5px;font-weight:650;color:var(--muted-solid);
+  transition:background .15s,color .15s;
+}
+.seg button.on{background:var(--seg-on);color:var(--accent);box-shadow:var(--shadow-sm)}
+
+.about{font-size:11.5px;color:var(--muted-solid);line-height:1.85;padding:0 4px 8px}
+.about b{color:var(--text-2);font-weight:650}
+
+/* 标签编辑建议 */
+.tagpick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tagpick button{
+  font-size:12px;font-weight:600;padding:4px 10px;border-radius:8px;
+  background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);
+}
+.tagpick button:active{background:var(--accent-soft);color:var(--accent)}
+
+/* ============ Toast ============ */
+.toast{
+  position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));z-index:90;
+  transform:translate(-50%,14px);opacity:0;pointer-events:none;
+  background:rgba(23,26,34,.94);color:#fff;font-size:13px;font-weight:500;
+  padding:10px 16px;border-radius:12px;max-width:82vw;text-align:center;line-height:1.45;
+  box-shadow:0 10px 30px -10px rgba(0,0,0,.6);
+  transition:opacity .22s,transform .22s;white-space:pre-line;
+}
+:root[data-theme="dark"] .toast{background:rgba(238,241,249,.96);color:#151821}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ============ 提示条 ============ */
+.banner{
+  display:flex;gap:9px;align-items:flex-start;
+  background:var(--warn-soft);color:var(--warn);border-radius:12px;
+  padding:11px 13px;font-size:12px;line-height:1.6;margin-bottom:12px;
+}
+.banner.danger{background:var(--danger-soft);color:var(--danger)}
+.banner svg{width:15px;height:15px;flex:none;margin-top:1px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.fadein{animation:fade .28s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<!-- ================= 锁定 / 初始化 ================= -->
+<div id="lockScreen" class="lock">
+  <div class="lock-inner">
+    <div class="lock-logo">
+      <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l8.4 8.4M16.6 16.6l2 -2M19 19l2.2 -2.2"/></svg>
+    </div>
+    <h1 id="lockTitle">密钥库</h1>
+    <p class="lock-sub" id="lockSub">输入主密码解锁</p>
+    <form id="lockForm" autocomplete="on">
+      <input id="pw" class="input pw" type="password" placeholder="主密码" autocomplete="current-password" autocapitalize="off" spellcheck="false">
+      <input id="pw2" class="input pw" type="password" placeholder="再次输入确认" autocomplete="new-password" autocapitalize="off" spellcheck="false" hidden>
+      <input id="hintIn" class="input" type="text" placeholder="密码提示（可留空）" autocomplete="off" maxlength="60" hidden>
+      <button class="btn btn-primary btn-block" id="lockBtn" type="submit">解锁</button>
+    </form>
+    <div id="restoreWrap" hidden style="margin-top:12px">
+      <button class="btn btn-block" data-act="restore">发现本地备份，点此恢复</button>
+    </div>
+    <p class="lock-note" id="lockNote"></p>
+    <p class="lock-foot">数据仅加密保存在本机浏览器<br>不上传、不联网</p>
+  </div>
+</div>
+
+<!-- ================= 主界面 ================= -->
+<div id="mainScreen" class="screen" hidden>
+  <header class="header" id="header">
+    <div class="wrap header-inner">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-logo" id="brandLogo">
+            <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l8.4 8.4M16.6 16.6l2 -2M19 19l2.2 -2.2"/></svg>
+          </div>
+          <div style="min-width:0">
+            <div class="brand-title" id="brandTitle">密钥库</div>
+            <div class="brand-sub" id="statLine">—</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" data-act="lock" aria-label="锁定">
+            <svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.6"/><path d="M8 10.5V7.2a4 4 0 0 1 8 0v3.3"/></svg>
+          </button>
+          <button class="icon-btn" data-act="settings" aria-label="设置">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.11a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.11A1.6 1.6 0 0 0 4.6 8.6a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 8.88 4.3h.05A1.6 1.6 0 0 0 9.9 2.83V2a2 2 0 1 1 4 0v.11a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77v.05a1.6 1.6 0 0 0 1.47.97H22a2 2 0 1 1 0 4h-.11a1.6 1.6 0 0 0-1.47.97z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="searchwrap">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.2 16.2L21 21"/></svg>
+        <input class="search" id="q" type="search" placeholder="搜索名称 / 平台 / 标签" autocomplete="off" spellcheck="false">
+        <button class="search-clear" id="qClear" hidden data-act="qclear" aria-label="清空">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <main class="wrap list" id="list"></main>
+
+  <div class="fab-wrap">
+    <button class="fab" data-act="new" aria-label="新增密钥">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop" data-act="closesheet"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-grab"></div>
+  <div class="sheet-head">
+    <h2 id="sheetTitle">标题</h2>
+    <button class="icon-btn" data-act="closesheet" aria-label="关闭">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+  <div class="sheet-foot" id="sheetFoot"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script>
+(function () {
+'use strict';
+
+/* =========================================================
+   常量
+   ========================================================= */
+var LS_KEY   = 'akm.vault.v1';
+var LS_THEME = 'akm.theme';
+var KDF_ITER = 600000;
+var VERSION  = 1;
+
+/* 原生 App 桥（APK 外壳注入，纯网页打开时为空） */
+var NATIVE = (typeof window.AKMBridge !== 'undefined');
+
+/* =========================================================
+   基础工具
+   ========================================================= */
+var $  = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function nowStr(ts) {
+  if (!ts) return '';
+  var d = new Date(ts);
+  var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function b64(buf) {
+  var b = new Uint8Array(buf), s = '', CH = 0x8000;
+  for (var i = 0; i < b.length; i += CH) {
+    s += String.fromCharCode.apply(null, b.subarray(i, i + CH));
+  }
+  return btoa(s);
+}
+function unb64(str) {
+  var s = atob(str), b = new Uint8Array(s.length);
+  for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+
+/* =========================================================
+   加密层
+   ========================================================= */
+var te = new TextEncoder();
+var td = new TextDecoder();
+
+function hasCrypto() {
+  return !!(window.crypto && window.crypto.subtle && window.crypto.getRandomValues);
+}
+
+function deriveKey(password, saltBytes, iterations) {
+  return crypto.subtle.importKey('raw', te.encode(password), { name: 'PBKDF2' }, false, ['deriveKey'])
+    .then(function (base) {
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBytes, iterations: iterations, hash: 'SHA-256' },
+        base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+      );
+    });
+}
+
+function encryptObj(key, obj) {
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, te.encode(JSON.stringify(obj)))
+    .then(function (ct) { return { iv: b64(iv), ct: b64(ct) }; });
+}
+
+function decryptObj(key, ivB64, ctB64) {
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(ivB64) }, key, unb64(ctB64))
+    .then(function (buf) { return JSON.parse(td.decode(buf)); });
+}
+
+/* =========================================================
+   原生桥（仅在 APK 内生效；纯浏览器打开时全部降级为网页方案）
+   ========================================================= */
+function b64str(s) { return b64(te.encode(s)); }
+function unb64str(s) { return td.decode(unb64(s)); }
+
+/* 原生保存到公共目录，返回展示路径；失败返回 null 并提示 */
+function nativeSave(filename, text) {
+  try {
+    var ret = window.AKMBridge.saveFile(filename, b64str(text));
+    if (typeof ret === 'string' && ret.indexOf('OK:') === 0) return ret.slice(3);
+    toast('保存失败：' + String(ret).replace(/^ERR:/, ''));
+    return null;
+  } catch (e) { toast('保存失败：' + e.message); return null; }
+}
+
+function nativeAutoBackup(jsonText) {
+  try {
+    var ret = window.AKMBridge.autoBackup(b64str(jsonText));
+    if (typeof ret === 'string' && ret.indexOf('OK:') === 0) {
+      S.backupPath = ret.slice(3);
+    } else if (typeof ret === 'string' && ret.indexOf('ERR:') === 0) {
+      S.backupPath = '';
+      console.warn('autoBackup: ' + ret);
+    }
+  } catch (e) { console.warn('autoBackup exception: ' + e.message); }
+}
+
+function nativeReadBackup() {
+  try {
+    var s = window.AKMBridge.readAutoBackup();
+    return s ? unb64str(s) : '';
+  } catch (e) { return ''; }
+}
+
+/* 原生 → JS 回调 */
+window.AKM_onPick = function (b64text) {
+  var txt;
+  try { txt = unb64str(b64text); } catch (e) { toast('文件读取失败'); return; }
+  importText(txt);
+};
+window.AKM_onPickCancel = function () {};
+window.AKM_onSystemThemeChanged = function () { if (themePref() === 'auto') applyTheme(); };
+window.AKM_onNativeMsg = function (m) { toast(m); };
+window.AKM_hasOpenSheet = function () { return !!sheetOpen; };
+window.AKM_closeSheet = function () { closeSheet(); };
+
+/* =========================================================
+   本地存储
+   ========================================================= */
+var LS_OK = true;
+try { localStorage.setItem('__akm_t', '1'); localStorage.removeItem('__akm_t'); } catch (e) { LS_OK = false; }
+
+var store = {
+  read: function () { try { return localStorage.getItem(LS_KEY); } catch (e) { return null; } },
+  write: function (s) { localStorage.setItem(LS_KEY, s); },
+  clear: function () { try { localStorage.removeItem(LS_KEY); } catch (e) {} }
+};
+
+/* =========================================================
+   全局状态
+   ========================================================= */
+var S = {
+  key: null,
+  kdf: null,
+  vault: null,
+  locked: true,
+  lastActive: Date.now(),
+  revealed: {},      // id -> timeout ref
+  filter: { q: '', tag: '', sort: 'updated' },
+  detailId: null,
+  editingId: null,
+  clipTimer: null,
+  firstRun: false
+};
+
+/* =========================================================
+   主题
+   ========================================================= */
+function themePref() { try { return localStorage.getItem(LS_THEME) || 'auto'; } catch (e) { return 'auto'; } }
+
+function applyTheme() {
+  var pref = themePref();
+  var resolved = pref;
+  if (pref === 'auto') {
+    resolved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('data-theme', resolved);
+  var mt = $('#metaTheme');
+  if (mt) mt.setAttribute('content', resolved === 'dark' ? '#0d0f14' : '#f3f4f9');
+  if (NATIVE) {
+    try { window.AKMBridge.setStatusBar(resolved === 'dark'); } catch (e) {}
+  }
+}
+applyTheme();
+if (window.matchMedia) {
+  try {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+      if (themePref() === 'auto') applyTheme();
+    });
+  } catch (e) {}
+}
+
+/* =========================================================
+   Toast
+   ========================================================= */
+var toastTimer = null;
+function toast(msg, ms) {
+  var t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('on'); }, ms || 1900);
+}
+
+/* =========================================================
+   剪贴板
+   ========================================================= */
+function copyText(text) {
+  if (!text) return Promise.resolve(false);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(function () { return true; })
+      .catch(function () { return legacyCopy(text); });
+  }
+  return Promise.resolve(legacyCopy(text));
+}
+function legacyCopy(text) {
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    var ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) { return false; }
+}
+function clearClipboardSoon(seconds) {
+  clearTimeout(S.clipTimer);
+  if (!seconds || seconds <= 0) return;
+  S.clipTimer = setTimeout(function () {
+    // 后台时写入会被浏览器拒绝，静默失败即可，不做额外拦截
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText('').catch(function () {});
+    }
+  }, seconds * 1000);
+}
+function buzz(ms) {
+  try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) {}
+}
+
+/* =========================================================
+   持久化
+   ========================================================= */
+function persist() {
+  if (!S.key || !S.vault) return Promise.resolve();
+  var hint = S.vault.__hint || '';
+  return encryptObj(S.key, S.vault).then(function (enc) {
+    var rec = {
+      v: VERSION,
+      kdf: S.kdf,
+      iv: enc.iv,
+      ct: enc.ct,
+      hint: hint,
+      updatedAt: Date.now()
+    };
+    var json = JSON.stringify(rec);
+    store.write(json);
+    // App 内：每次变更同步写一份加密备份到公共 Documents，独立于应用数据存在
+    if (NATIVE && S.vault.settings.autoBackup !== false) nativeAutoBackup(json);
+  });
+}
+
+/* =========================================================
+   数据规范化
+   ========================================================= */
+function normVault(v) {
+  if (!v || typeof v !== 'object') throw new Error('bad vault');
+  var st = v.settings || {};
+  return {
+    version: VERSION,
+    createdAt: v.createdAt || Date.now(),
+    settings: {
+      lockMinutes: typeof st.lockMinutes === 'number' ? st.lockMinutes : 5,
+      clearClipboard: typeof st.clearClipboard === 'number' ? st.clearClipboard : 30,
+      sort: st.sort || 'updated',
+      autoBackup: st.autoBackup !== false
+    },
+    entries: (Array.isArray(v.entries) ? v.entries : []).map(function (e) {
+      return {
+        id: e.id || uid(),
+        name: e.name || '未命名',
+        platform: e.platform || '',
+        host: e.host || '',
+        url: e.url || '',
+        key: e.key || '',
+        note: e.note || '',
+        tags: Array.isArray(e.tags) ? e.tags.filter(Boolean).slice(0, 8) : [],
+        favorite: !!e.favorite,
+        expiresAt: e.expiresAt || '',
+        createdAt: e.createdAt || Date.now(),
+        updatedAt: e.updatedAt || Date.now()
+      };
+    })
+  };
+}
+
+/* =========================================================
+   锁定页
+   ========================================================= */
+function showLock() {
+  $('#mainScreen').hidden = true;
+  $('#lockScreen').hidden = false;
+  var raw = store.read();
+  S.locked = true;
+  S.key = null;
+  S.vault = null;
+  S.revealed = {};
+  closeSheet(true);
+
+  if (!LS_OK) {
+    $('#lockTitle').textContent = '无法保存数据';
+    $('#lockSub').textContent = '当前浏览器禁用了本地存储';
+    $('#lockForm').hidden = true;
+    $('#lockNote').className = 'lock-note warnbox';
+    $('#lockNote').textContent = '可能处于无痕/隐私模式。请关闭无痕模式，或换用 Chrome 浏览器打开本文件。';
+    return;
+  }
+  if (!hasCrypto()) {
+    $('#lockTitle').textContent = '浏览器不支持加密';
+    $('#lockSub').textContent = '缺少 Web Crypto 接口';
+    $('#lockForm').hidden = true;
+    $('#lockNote').className = 'lock-note warnbox';
+    $('#lockNote').textContent = '请用 Chrome / Edge / 系统自带新版浏览器打开；如果是从聊天软件内预览，请选择「用浏览器打开」。';
+    return;
+  }
+
+  $('#lockForm').hidden = false;
+  $('#restoreWrap').hidden = true;
+
+  if (!raw) {
+    S.firstRun = true;
+    $('#lockTitle').textContent = '创建主密码';
+    $('#lockSub').textContent = '这是唯一的一把钥匙，请牢记';
+    $('#pw').placeholder = '设置主密码（建议 8 位以上）';
+    $('#pw').setAttribute('autocomplete', 'new-password');
+    $('#pw2').hidden = false;
+    $('#hintIn').hidden = false;
+    $('#lockBtn').textContent = '创建并开始使用';
+    $('#lockNote').className = 'lock-note warnbox';
+    $('#lockNote').textContent = '⚠️ 主密码不会被保存，忘记后无法找回，只能用备份文件恢复。建议设置后立刻导出一份备份。';
+    if (NATIVE) {
+      try { if (nativeReadBackup()) $('#restoreWrap').hidden = false; } catch (e) {}
+    }
+    setTimeout(function () { try { $('#pw').focus(); } catch (e) {} }, 260);
+  } else {
+    S.firstRun = false;
+    var hint = '';
+    try { hint = JSON.parse(raw).hint || ''; } catch (e) {}
+    $('#lockTitle').textContent = '密钥库';
+    $('#lockSub').textContent = '输入主密码解锁';
+    $('#pw').placeholder = '主密码';
+    $('#pw').setAttribute('autocomplete', 'current-password');
+    $('#pw2').hidden = true;
+    $('#hintIn').hidden = true;
+    $('#lockBtn').textContent = '解锁';
+    $('#lockNote').className = 'lock-note';
+    $('#lockNote').textContent = hint ? ('密码提示：' + hint) : '';
+    $('#pw').value = '';
+    setTimeout(function () { try { $('#pw').focus(); } catch (e) {} }, 260);
+  }
+}
+
+function showMain() {
+  $('#lockScreen').hidden = true;
+  $('#mainScreen').hidden = false;
+  if (S.vault && S.vault.settings && S.vault.settings.sort) {
+    S.filter.sort = S.vault.settings.sort;
+  }
+  renderAll();
+}
+
+/* =========================================================
+   首次创建 / 解锁
+   ========================================================= */
+function doSetup(pw, hint) {
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  return deriveKey(pw, salt, KDF_ITER).then(function (key) {
+    S.key = key;
+    S.kdf = { algo: 'PBKDF2-SHA256', iterations: KDF_ITER, salt: b64(salt) };
+    S.vault = normVault({ entries: [] });
+    S.vault.__hint = hint || '';
+    S.locked = false;
+    S.lastActive = Date.now();
+    return persist().then(function () {
+      showMain();
+      setTimeout(function () { toast('已创建，先加一条试试 👇'); }, 320);
+    });
+  });
+}
+
+function doUnlock(pw) {
+  var raw;
+  try { raw = JSON.parse(store.read()); } catch (e) { return Promise.reject(new Error('数据损坏')); }
+  if (!raw || !raw.kdf) return Promise.reject(new Error('数据损坏'));
+  return deriveKey(pw, unb64(raw.kdf.salt), raw.kdf.iterations).then(function (key) {
+    return decryptObj(key, raw.iv, raw.ct).then(function (vault) {
+      S.key = key;
+      S.kdf = raw.kdf;
+      S.vault = normVault(vault);
+      S.vault.__hint = raw.hint || '';
+      S.locked = false;
+      S.lastActive = Date.now();
+      showMain();
+      return true;
+    });
+  });
+}
+
+var busy = false;
+$('#lockForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (busy) return;
+  var pw = $('#pw').value;
+  var btn = $('#lockBtn');
+
+  if (!pw) { toast('请输入主密码'); return; }
+
+  if (S.firstRun) {
+    var pw2 = $('#pw2').value;
+    if (pw.length < 6) { toast('主密码至少 6 位'); return; }
+    if (pw !== pw2) { toast('两次输入不一致'); $('#pw2').focus(); return; }
+    busy = true;
+    btn.textContent = '创建中…'; btn.disabled = true;
+    doSetup(pw, $('#hintIn').value.trim()).catch(function (err) {
+      toast('创建失败：' + (err && err.message ? err.message : '未知错误'));
+    }).then(function () {
+      busy = false; btn.disabled = false; btn.textContent = '创建并开始使用';
+    });
+    return;
+  }
+
+  busy = true;
+  btn.textContent = '解锁中…'; btn.disabled = true;
+  doUnlock(pw).then(function () {
+    $('#pw').value = '';
+    $('#lockNote').className = 'lock-note';
+    $('#lockNote').textContent = '';
+  }).catch(function () {
+    toast('密码不对，再想想？');
+    $('#pw').value = '';
+    $('#pw').focus();
+    buzz([12, 60, 12]);
+  }).then(function () {
+    busy = false; btn.disabled = false; btn.textContent = '解锁';
+  });
+});
+
+/* =========================================================
+   自动锁定
+   ========================================================= */
+function touchActivity() { S.lastActive = Date.now(); }
+['touchstart', 'mousedown', 'keydown', 'scroll', 'input'].forEach(function (ev) {
+  document.addEventListener(ev, touchActivity, { passive: true, capture: true });
+});
+
+setInterval(function () {
+  if (S.locked || !S.vault) return;
+  var mins = S.vault.settings.lockMinutes;
+  if (!mins || mins <= 0) return;
+  if (Date.now() - S.lastActive > mins * 60000) {
+    lockNow(true);
+  }
+}, 4000);
+
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) {
+    if (S.locked || !S.vault) return;
+    S.hiddenAt = Date.now();          // 离开时打点
+    return;
+  }
+  if (S.locked || !S.vault) return;
+  var mins = S.vault.settings.lockMinutes;
+  if (!mins || mins <= 0) { touchActivity(); return; }
+  if (S.hiddenAt && Date.now() - S.hiddenAt > mins * 60000) { lockNow(true); return; }
+  touchActivity();
+});
+
+function lockNow(auto) {
+  if (S.locked) return;
+  Object.keys(S.revealed).forEach(function (k) { clearTimeout(S.revealed[k]); });
+  S.revealed = {};
+  closeSheet(true);
+  S.key = null;
+  S.vault = null;
+  showLock();                     // 统一按「库已存在」的状态重建锁屏 UI
+  if (auto) $('#lockSub').textContent = '已自动锁定，重新输入主密码';
+  setTimeout(function () { try { $('#pw').focus(); } catch (e) {} }, 200);
+}
+
+/* =========================================================
+   排序 / 过滤
+   ========================================================= */
+function filtered() {
+  if (!S.vault) return [];
+  var arr = S.vault.entries.slice();
+  var tag = S.filter.tag;
+  if (tag === '__fav') arr = arr.filter(function (e) { return e.favorite; });
+  else if (tag === '__exp') arr = arr.filter(function (e) {
+    var st = expState(e);
+    return st && (st.cls === 'warn' || st.cls === 'danger');
+  });
+  else if (tag) arr = arr.filter(function (e) { return (e.tags || []).indexOf(tag) >= 0; });
+
+  var q = S.filter.q.trim().toLowerCase();
+  if (q) {
+    arr = arr.filter(function (e) {
+      var hay = [e.name, e.platform, e.host, e.note, e.url, (e.tags || []).join(' ')].join(' ').toLowerCase();
+      return hay.indexOf(q) >= 0;
+    });
+  }
+
+  var s = S.filter.sort;
+  if (s === 'platform') {
+    arr.sort(function (a, b) { return (a.platform || '\uffff').localeCompare(b.platform || '\uffff', 'zh'); });
+  } else if (s === 'name') {
+    arr.sort(function (a, b) { return a.name.localeCompare(b.name, 'zh'); });
+  } else if (s === 'created') {
+    arr.sort(function (a, b) { return b.createdAt - a.createdAt; });
+  } else {
+    arr.sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+  }
+  return arr;
+}
+
+function expState(e) {
+  if (!e.expiresAt) return null;
+  var d = new Date(e.expiresAt + 'T23:59:59');
+  if (isNaN(d.getTime())) return null;
+  var days = Math.ceil((d.getTime() - Date.now()) / 86400000);
+  if (days < 0) return { cls: 'danger', text: '已过期' };
+  if (days <= 30) return { cls: 'warn', text: days === 0 ? '今天到期' : days + ' 天后过期' };
+  return null;
+}
+
+function maskKey(k) {
+  if (!k) return '';
+  var s = String(k);
+  if (s.length <= 10) return '\u2022'.repeat(Math.max(8, s.length));
+  return s.slice(0, 4) + '\u2022'.repeat(Math.min(10, s.length - 8)) + s.slice(-4);
+}
+
+/* =========================================================
+   渲染
+   ========================================================= */
+function renderAll() {
+  renderHeader();
+  renderChips();
+  renderList();
+}
+
+function renderHeader() {
+  if (!S.vault) return;
+  var n = S.vault.entries.length;
+  var soon = S.vault.entries.filter(function (e) {
+    var st = expState(e); return st && (st.cls === 'warn' || st.cls === 'danger');
+  }).length;
+  var s = n === 0 ? '还没有密钥' : ('共 ' + n + ' 条');
+  if (soon) s += ' · ' + soon + ' 条待关注';
+  $('#statLine').textContent = s;
+}
+
+function renderChips() {
+  var box = $('#chips');
+  if (!S.vault) { box.innerHTML = ''; return; }
+  var counts = {};
+  S.vault.entries.forEach(function (e) {
+    (e.tags || []).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; });
+  });
+  var tags = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 12);
+  var favN = S.vault.entries.filter(function (e) { return e.favorite; }).length;
+  var expN = S.vault.entries.filter(function (e) { var st = expState(e); return st && (st.cls === 'warn' || st.cls === 'danger'); }).length;
+
+  var html = chipHtml('', '全部', S.vault.entries.length);
+  if (favN) html += chipHtml('__fav', '\u2605 收藏', favN);
+  if (expN) html += chipHtml('__exp', '待处理', expN);
+  tags.forEach(function (t) { html += chipHtml(t, '#' + t, counts[t]); });
+  box.innerHTML = html;
+}
+
+function chipHtml(val, label, n) {
+  var on = S.filter.tag === val ? ' on' : '';
+  return '<button class="chip' + on + '" data-act="chip" data-tag="' + esc(val) + '">' +
+    esc(label) + ' <span class="cnt">' + n + '</span></button>';
+}
+
+function emptyHtml() {
+  if (S.filter.q || S.filter.tag) {
+    return '<div class="empty fadein">' +
+      '<div class="empty-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.2 16.2L21 21"/></svg></div>' +
+      '<h3>没有匹配的密钥</h3><p>换个关键词，或点上面的「全部」看所有条目。</p></div>';
+  }
+  return '<div class="empty fadein">' +
+    '<div class="empty-ico"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l8.4 8.4M16.6 16.6l2 -2M19 19l2.2 -2.2"/></svg></div>' +
+    '<h3>开始建立你的密钥库</h3>' +
+    '<p>把散落在各个网站后台的 API Key 收进来，按平台归类，再也不用翻聊天记录了。</p>' +
+    '<button class="btn btn-primary" data-act="new">添加第一条</button></div>';
+}
+
+function renderList() {
+  var box = $('#list');
+  var arr = filtered();
+
+  if (!arr.length) { box.innerHTML = emptyHtml(); return; }
+
+  var html = '';
+  var lastGroup = null;
+  var useGroup = S.filter.sort === 'platform';
+
+  arr.forEach(function (e) {
+    if (useGroup) {
+      var g = e.platform || '未分类';
+      if (g !== lastGroup) {
+        html += '<div class="group-head">' + esc(g) + '</div>';
+        lastGroup = g;
+      }
+    }
+    html += cardHtml(e);
+  });
+
+  box.innerHTML = html;
+}
+
+function cardHtml(e) {
+  var st = expState(e);
+  var isRevealed = !!S.revealed[e.id];
+  var keyShow = !e.key ? '未填写密钥' : (isRevealed ? e.key : maskKey(e.key));
+  var tags = '';
+
+  if (e.favorite) tags += '<span class="tag accent">\u2605 收藏</span>';
+  if (st) tags += '<span class="tag ' + st.cls + '">' + esc(st.text) + '</span>';
+  (e.tags || []).forEach(function (t) { tags += '<span class="tag">#' + esc(t) + '</span>'; });
+
+  var metaBits = [];
+  if (e.platform) metaBits.push(esc(e.platform));
+  if (e.note) metaBits.push(esc(e.note.length > 26 ? e.note.slice(0, 26) + '…' : e.note));
+
+  return '<article class="card fadein" data-act="open" data-id="' + esc(e.id) + '">' +
+    '<div class="card-head">' +
+      '<div style="flex:1;min-width:0">' +
+        '<div class="card-title">' + esc(e.name) + (e.favorite ? '<span class="star">\u2605</span>' : '') + '</div>' +
+        (metaBits.length ? '<div class="card-meta">' + metaBits.join(' · ') + '</div>' : '') +
+      '</div>' +
+      '<button class="more-btn" data-act="menu" data-id="' + esc(e.id) + '" aria-label="更多">' +
+        '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>' +
+      '</button>' +
+    '</div>' +
+    (e.host ?
+      '<div class="hostrow">' +
+        '<code class="keytext host">' + esc(e.host) + '</code>' +
+        '<button class="mini" data-act="copyhost" data-id="' + esc(e.id) + '">' +
+          '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.4"/><path d="M15 5.6A2.6 2.6 0 0 0 12.4 3H6.6A2.6 2.6 0 0 0 4 5.6v5.8A2.6 2.6 0 0 0 6.6 14"/></svg>复制地址</button>' +
+      '</div>' : '') +
+    '<div class="keyrow">' +
+      '<code class="keytext' + (e.key ? '' : ' empty') + '">' + esc(keyShow) + '</code>' +
+      (e.key ? '<button class="mini" data-act="reveal" data-id="' + esc(e.id) + '">' + (isRevealed ? '隐藏' : '显示') + '</button>' : '') +
+      '<button class="mini primary" data-act="copy" data-id="' + esc(e.id) + '">' +
+        '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.4"/><path d="M15 5.6A2.6 2.6 0 0 0 12.4 3H6.6A2.6 2.6 0 0 0 4 5.6v5.8A2.6 2.6 0 0 0 6.6 14"/></svg>复制</button>' +
+    '</div>' +
+    (tags ? '<div class="tagsrow">' + tags + '</div>' : '') +
+  '</article>';
+}
+
+/* =========================================================
+   底部面板
+   ========================================================= */
+var sheetOpen = false;
+
+function openSheet(title, bodyHtml, footHtml) {
+  $('#sheetTitle').textContent = title;
+  $('#sheetBody').innerHTML = bodyHtml;
+  $('#sheetFoot').innerHTML = footHtml || '';
+  $('#sheetFoot').hidden = !footHtml;
+  $('#backdrop').classList.add('on');
+  $('#sheet').classList.add('on');
+  sheetOpen = true;
+  $('#sheetBody').scrollTop = 0;
+}
+
+function closeSheet(instant) {
+  if (instant) {
+    $('#sheet').style.transition = 'none';
+    $('#sheet').classList.remove('on');
+    $('#backdrop').classList.remove('on');
+    void $('#sheet').offsetHeight;
+    $('#sheet').style.transition = '';
+  } else {
+    $('#sheet').classList.remove('on');
+    $('#backdrop').classList.remove('on');
+  }
+  sheetOpen = false;
+  S.detailId = null;
+  S.editingId = null;
+}
+
+/* =========================================================
+   详情面板
+   ========================================================= */
+function openDetail(id) {
+  var e = getEntry(id);
+  if (!e) return;
+  S.detailId = id;
+  S.editingId = null;
+  var st = expState(e);
+  var revealed = !!S.revealed[id];
+  var tagsHtml = '';
+  if (e.favorite) tagsHtml += '<span class="tag accent">\u2605 收藏</span>';
+  if (st) tagsHtml += '<span class="tag ' + st.cls + '">' + esc(st.text) + '</span>';
+  (e.tags || []).forEach(function (t) { tagsHtml += '<span class="tag">#' + esc(t) + '</span>'; });
+
+  var body =
+    '<div class="detail-hero">' +
+      '<div class="detail-name">' + esc(e.name) + (e.favorite ? '<span class="star" style="color:#f5a524">\u2605</span>' : '') + '</div>' +
+      '<div class="detail-sub">' +
+        (e.platform ? esc(e.platform) : '未填写平台') +
+        (e.url ? ' · <a href="' + esc(safeUrl(e.url)) + '" target="_blank" rel="noopener">打开网站</a>' : '') +
+      '</div>' +
+      (tagsHtml ? '<div class="tagsrow" style="margin-top:10px">' + tagsHtml + '</div>' : '') +
+    '</div>' +
+
+    '<div class="keybox">' +
+      '<div class="lab"><span>API KEY</span>' +
+        '<button class="mini" data-act="reveal" data-id="' + esc(id) + '" data-from="detail">' + (revealed ? '隐藏' : '显示') + '</button>' +
+      '</div>' +
+      '<div class="val' + (revealed ? '' : ' hidden-val') + '">' + (e.key ? esc(revealed ? e.key : maskKey(e.key)) : '（未填写）') + '</div>' +
+      '<div class="keybox-actions">' +
+        '<button class="btn btn-primary" data-act="copy" data-id="' + esc(id) + '">复制密钥</button>' +
+        (e.url ? '<button class="btn" data-act="openurl" data-id="' + esc(id) + '">打开网站</button>' : '') +
+      '</div>' +
+    '</div>' +
+
+    '<div class="kv">' +
+      (e.host ? '<div class="kv-row"><div class="kv-k">API 主机</div><div class="kv-v"><code style="word-break:break-all">' + esc(e.host) + '</code> <button class="mini" data-act="copyhost" data-id="' + esc(id) + '" style="margin-top:2px">复制地址</button></div></div>' : '') +
+      (e.note ? '<div class="kv-row"><div class="kv-k">备注</div><div class="kv-v">' + esc(e.note) + '</div></div>' : '') +
+      (e.expiresAt ? '<div class="kv-row"><div class="kv-k">有效期</div><div class="kv-v">' + esc(e.expiresAt) + (st ? ' <span class="tag ' + st.cls + '">' + esc(st.text) + '</span>' : '') + '</div></div>' : '') +
+      '<div class="kv-row"><div class="kv-k">添加于</div><div class="kv-v">' + esc(nowStr(e.createdAt)) + '</div></div>' +
+      '<div class="kv-row"><div class="kv-k">更新于</div><div class="kv-v">' + esc(nowStr(e.updatedAt)) + '</div></div>' +
+    '</div>';
+
+  var foot =
+    '<button class="btn" data-act="del" data-id="' + esc(id) + '">删除</button>' +
+    '<button class="btn btn-primary" data-act="edit" data-id="' + esc(id) + '">编辑</button>';
+
+  openSheet('密钥详情', body, foot);
+}
+
+function safeUrl(u) {
+  var s = String(u || '').trim();
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  return s;
+}
+
+/* =========================================================
+   新建 / 编辑
+   ========================================================= */
+function openEditor(id) {
+  var e = id ? getEntry(id) : null;
+  var isNew = !e;
+  var d = e || {
+    name: '', platform: '', host: '', url: '', key: '', note: '',
+    tags: [], favorite: false, expiresAt: ''
+  };
+
+  S.detailId = null;
+  S.editingId = id || null;
+
+  var allTags = [];
+  S.vault.entries.forEach(function (x) { (x.tags || []).forEach(function (t) { if (allTags.indexOf(t) < 0) allTags.push(t); }); });
+  var tagChips = allTags.slice(0, 10).map(function (t) {
+    return '<button type="button" data-act="addtag" data-tag="' + esc(t) + '">#' + esc(t) + '</button>';
+  }).join('');
+
+  var body =
+    '<form id="entryForm" autocomplete="off" onsubmit="return false">' +
+      '<div class="field">' +
+        '<label for="f-name">名称 <span style="color:var(--danger)">*</span></label>' +
+        '<input class="input" id="f-name" placeholder="例如：OpenAI 主账号" value="' + esc(d.name) + '" maxlength="60">' +
+      '</div>' +
+      '<div class="field">' +
+        '<label for="f-platform">平台 / 网站</label>' +
+        '<input class="input" id="f-platform" placeholder="例如：OpenAI、阿里云、聚合数据" value="' + esc(d.platform) + '" maxlength="40">' +
+      '</div>' +
+      '<div class="field">' +
+        '<label for="f-host">API 主机（接口地址）</label>' +
+        '<input class="input mono" id="f-host" placeholder="例如：https://api.openai.com" value="' + esc(d.host) + '" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off">' +
+        '<div class="hint">填了之后主界面就能一键复制，方便粘到别的软件里配置</div>' +
+      '</div>' +
+      '<div class="field">' +
+        '<label for="f-key">API Key <span style="color:var(--danger)">*</span></label>' +
+        '<textarea class="input mono" id="f-key" rows="2" placeholder="sk-..." spellcheck="false" autocapitalize="off" autocomplete="off">' + esc(d.key) + '</textarea>' +
+        '<div class="tagpick" style="margin-top:8px">' +
+          '<button type="button" data-act="genkey">随机生成一个</button>' +
+          '<button type="button" data-act="pastekey">从剪贴板粘贴</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="field">' +
+        '<label for="f-url">网站地址（可选）</label>' +
+        '<input class="input" id="f-url" placeholder="https://..." value="' + esc(d.url) + '" inputmode="url" autocapitalize="off" spellcheck="false">' +
+      '</div>' +
+      '<div class="field">' +
+        '<label for="f-tags">标签（用逗号或空格分隔）</label>' +
+        '<input class="input" id="f-tags" placeholder="例如：付费 生产 主力" value="' + esc((d.tags || []).join(' ')) + '">' +
+        (tagChips ? '<div class="tagpick">' + tagChips + '</div>' : '') +
+      '</div>' +
+      '<div class="field">' +
+        '<label for="f-exp">到期日（可选，用于提醒）</label>' +
+        '<input class="input" id="f-exp" type="date" value="' + esc(d.expiresAt) + '">' +
+      '</div>' +
+      '<div class="field">' +
+        '<label for="f-note">备注</label>' +
+        '<textarea class="input" id="f-note" rows="2" placeholder="额度、用途、关联账号…" maxlength="300">' + esc(d.note) + '</textarea>' +
+      '</div>' +
+      '<div class="set-item" style="margin-bottom:0" data-act="togglefav">' +
+        '<div class="si-body"><div class="si-title">标记为收藏</div>' +
+        '<div class="si-desc">置顶显示，常用的一眼就能找到</div></div>' +
+        '<input type="checkbox" id="f-fav" ' + (d.favorite ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:var(--accent)">' +
+      '</div>' +
+    '</form>';
+
+  var foot = '<button class="btn" data-act="closesheet">取消</button>' +
+    '<button class="btn btn-primary" data-act="save">' + (isNew ? '保存' : '保存修改') + '</button>';
+
+  openSheet(isNew ? '添加密钥' : '编辑密钥', body, foot);
+  if (isNew) setTimeout(function () { try { $('#f-name').focus(); } catch (err) {} }, 320);
+}
+
+function getEntry(id) {
+  if (!S.vault) return null;
+  for (var i = 0; i < S.vault.entries.length; i++) {
+    if (S.vault.entries[i].id === id) return S.vault.entries[i];
+  }
+  return null;
+}
+
+function readForm() {
+  var tagsRaw = ($('#f-tags').value || '').split(/[,，、\s]+/);
+  var tags = [];
+  tagsRaw.forEach(function (t) {
+    t = t.replace(/^#/, '').trim();
+    if (t && tags.indexOf(t) < 0 && tags.length < 8) tags.push(t.slice(0, 14));
+  });
+  return {
+    name: ($('#f-name').value || '').trim(),
+    platform: ($('#f-platform').value || '').trim(),
+    host: ($('#f-host').value || '').trim(),
+    url: ($('#f-url').value || '').trim(),
+    key: ($('#f-key').value || '').trim(),
+    note: ($('#f-note').value || '').trim(),
+    tags: tags,
+    favorite: $('#f-fav').checked,
+    expiresAt: $('#f-exp').value || ''
+  };
+}
+
+function saveEntry() {
+  var data = readForm();
+  if (!data.name) { toast('给这条密钥起个名字吧'); $('#f-name').focus(); return; }
+  if (!data.key) { toast('还没有填 API Key'); $('#f-key').focus(); return; }
+
+  var isNew = !S.editingId;
+  if (isNew) {
+    data.id = uid();
+    data.createdAt = Date.now();
+    data.updatedAt = Date.now();
+    S.vault.entries.push(data);
+  } else {
+    var e = getEntry(S.editingId);
+    if (!e) return;
+    Object.keys(data).forEach(function (k) { e[k] = data[k]; });
+    e.updatedAt = Date.now();
+  }
+
+  persist().then(function () {
+    closeSheet();
+    renderAll();
+    toast(isNew ? '已保存 ✓' : '已更新 ✓');
+    buzz(6);
+  }).catch(function () {
+    toast('保存失败，请检查浏览器存储');
+  });
+}
+
+/* =========================================================
+   设置面板
+   ========================================================= */
+function openSettings() {
+  var s = S.vault.settings;
+  var tp = themePref();
+  var autoBk = NATIVE ? (
+    '<div class="set-item" style="display:block">' +
+      '<div class="si-title" style="margin-bottom:9px">自动备份到文件</div>' +
+      seg('autoBackup', s.autoBackup !== false ? 'on' : 'off', [['on', '开启（推荐）'], ['off', '关闭']]) +
+      '<div class="si-desc" style="margin-top:7px">每次改动都写一份加密备份到 文档/KeyVault/，独立于应用数据，清数据或卸载都拿得回来</div>' +
+      (S.backupPath ? '<div class="si-desc">最近备份：' + esc(S.backupPath) + '</div>' : '') +
+    '</div>'
+  ) : '';
+
+  function seg(name, cur, opts) {
+    var html = '<div class="seg" data-seg="' + name + '">';
+    opts.forEach(function (o) {
+      html += '<button type="button" data-act="seg" data-seg="' + name + '" data-val="' + o[0] + '" class="' + (String(cur) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>';
+    });
+    return html + '</div>';
+  }
+
+  var body =
+    '<div class="set-group">' +
+      '<div class="set-group-title">安全</div>' +
+      '<div class="set-item" style="display:block">' +
+        '<div class="si-title" style="margin-bottom:9px">自动锁定</div>' +
+        seg('lockMinutes', s.lockMinutes, [[1, '1 分钟'], [5, '5 分钟'], [15, '15 分钟'], [0, '不自动']]) +
+        '<div class="si-desc" style="margin-top:7px">离开这么久后自动上锁，需重新输入主密码</div>' +
+      '</div>' +
+      '<div class="set-item" style="display:block">' +
+        '<div class="si-title" style="margin-bottom:9px">复制后自动清空剪贴板</div>' +
+        seg('clearClipboard', s.clearClipboard, [[0, '不清空'], [30, '30 秒'], [60, '1 分钟'], [120, '2 分钟']]) +
+        '<div class="si-desc" style="margin-top:7px">防止密钥长期留在剪贴板里被其他 App 读到</div>' +
+      '</div>' +
+      autoBk +
+      '<button class="set-item" data-act="changepw">' +
+        '<span class="si-ico"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.6"/><path d="M8 10.5V7.2a4 4 0 0 1 8 0v3.3"/></svg></span>' +
+        '<span class="si-body"><span class="si-title">修改主密码</span><span class="si-desc">需要验证当前密码</span></span>' +
+        '<span class="si-arrow">›</span>' +
+      '</button>' +
+    '</div>' +
+
+    '<div class="set-group">' +
+      '<div class="set-group-title">外观</div>' +
+      '<div class="set-item" style="display:block">' +
+        '<div class="si-title" style="margin-bottom:9px">主题</div>' +
+        seg('theme', tp, [['auto', '跟随系统'], ['light', '浅色'], ['dark', '深色']]) +
+      '</div>' +
+      '<div class="set-item" style="display:block">' +
+        '<div class="si-title" style="margin-bottom:9px">排序方式</div>' +
+        seg('sort', s.sort, [['updated', '最近更新'], ['platform', '按平台'], ['name', '按名称'], ['created', '最新添加']]) +
+      '</div>' +
+    '</div>' +
+
+    '<div class="set-group">' +
+      '<div class="set-group-title">备份与恢复</div>' +
+      '<button class="set-item" data-act="export-enc">' +
+        '<span class="si-ico"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg></span>' +
+        '<span class="si-body"><span class="si-title">导出加密备份</span><span class="si-desc">安全，可用主密码在别的设备恢复</span></span>' +
+        '<span class="si-arrow">›</span>' +
+      '</button>' +
+      '<button class="set-item" data-act="export-plain">' +
+        '<span class="si-ico"><svg viewBox="0 0 24 24"><path d="M12 8v9M8.5 13.5L12 17l3.5-3.5"/><rect x="3.5" y="3.5" width="17" height="17" rx="3"/></svg></span>' +
+        '<span class="si-body"><span class="si-title">导出明文 JSON</span><span class="si-desc" style="color:var(--warn)">⚠️ 未加密，仅用于迁移或打印保管</span></span>' +
+        '<span class="si-arrow">›</span>' +
+      '</button>' +
+      '<button class="set-item" data-act="import">' +
+        '<span class="si-ico"><svg viewBox="0 0 24 24"><path d="M12 21V9M7.5 13.5L12 9l4.5 4.5"/><path d="M4 7V4.5A1.5 1.5 0 0 1 5.5 3h13A1.5 1.5 0 0 1 20 4.5V7"/></svg></span>' +
+        '<span class="si-body"><span class="si-title">导入备份</span><span class="si-desc">支持加密备份与明文 JSON</span></span>' +
+        '<span class="si-arrow">›</span>' +
+      '</button>' +
+    '</div>' +
+
+    '<div class="set-group">' +
+      '<div class="set-group-title">数据</div>' +
+      '<button class="set-item danger" data-act="wipe">' +
+        '<span class="si-ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.8A1.8 1.8 0 0 1 10.8 3h2.4A1.8 1.8 0 0 1 15 4.8V7M6.5 7l1 12.2A1.8 1.8 0 0 0 9.3 21h5.4a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/></svg></span>' +
+        '<span class="si-body"><span class="si-title">清空全部数据</span><span class="si-desc">删除本机所有密钥，不可恢复</span></span>' +
+        '<span class="si-arrow">›</span>' +
+      '</button>' +
+    '</div>' +
+
+    '<div class="set-group">' +
+      '<div class="set-group-title">更新</div>' +
+      (NATIVE
+        ? '<button class="set-item" data-act="checkupdate">' +
+            '<span class="si-ico"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>' +
+            '<span class="si-body"><span class="si-title">检查更新</span>' +
+            '<span class="si-desc" id="verDesc">当前版本 1.0 · 点击打开 GitHub Releases 下载最新版</span></span>' +
+            '<span class="si-arrow">›</span>' +
+          '</button>'
+        : '') +
+    '</div>' +
+
+    '<div class="set-group">' +
+      '<div class="set-group-title">关于</div>' +
+      '<div class="about">' +
+        '<b>密钥库 v1.0' + (NATIVE ? ' · Android 版' : '') + '</b> · 完全离线，不申请任何联网权限<br>' +
+        '加密：PBKDF2-SHA256（' + (KDF_ITER / 1000) + 'k 次迭代）派生密钥 + AES-256-GCM 认证加密。数据只存本机，不上传。<br><br>' +
+        (NATIVE
+          ? '<b>换手机怎么带走：</b>设置 → 导出加密备份，把文件传到新手机（微信/QQ/数据线都行），新手机装上本 App → 导入备份 → 输入原主密码即可。<br><br>' +
+            '<b>自动备份：</b>默认开启，位置 文档/KeyVault/auto-backup.json。即使清除应用数据或卸载，这份文件仍在，重装后可直接恢复。<br><br>' +
+            '<b>覆盖安装：</b>从 GitHub 下载新版 APK 直接安装即可，签名一致、数据完整保留，不会丢密钥。<br><br>' +
+            '<b>防窥：</b>已禁止截图与最近任务缩略图，密钥不会出现在系统截图里。'
+          : '<b>添加到主屏幕：</b>用 Chrome 打开本应用 → 右上角菜单 → 「添加到主屏幕」，之后像 App 一样点开即用。<br><br>' +
+            '<b>请务必：</b>定期导出加密备份。清理浏览器数据、换手机、卸载浏览器都会导致本地数据消失。') +
+      '</div>' +
+    '</div>';
+
+  openSheet('设置', body, '');
+
+  // 回填真实版本号（原生桥返回）
+  if (NATIVE) {
+    var el = $('#verDesc');
+    if (el) {
+      var v = '1.0';
+      try { v = window.AKMBridge.getVersion() || '1.0'; } catch (e) {}
+      el.textContent = '当前版本 ' + v + ' · 点击打开 GitHub Releases 下载最新版';
+    }
+  }
+}
+
+/* =========================================================
+   修改主密码
+   ========================================================= */
+function openChangePw() {
+  var body =
+    '<div class="field"><label>当前主密码</label>' +
+    '<input class="input pw-in" id="cp-old" type="password" placeholder="当前密码" autocomplete="current-password"></div>' +
+    '<div class="field"><label>新主密码</label>' +
+    '<input class="input pw-in" id="cp-new" type="password" placeholder="至少 6 位" autocomplete="new-password"></div>' +
+    '<div class="field"><label>确认新密码</label>' +
+    '<input class="input pw-in" id="cp-new2" type="password" placeholder="再输一次" autocomplete="new-password"></div>' +
+    '<div class="banner"><svg viewBox="0 0 24 24"><path d="M12 8.5v4.5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg>' +
+    '<span>修改后旧密码立即失效；已导出的旧备份仍需用旧密码打开。</span></div>';
+
+  openSheet('修改主密码', body,
+    '<button class="btn" data-act="closesheet">取消</button>' +
+    '<button class="btn btn-primary" data-act="savepw">确认修改</button>');
+}
+
+function changePw() {
+  var oldPw = $('#cp-old').value, n1 = $('#cp-new').value, n2 = $('#cp-new2').value;
+  if (!oldPw) { toast('请输入当前密码'); return; }
+  if (n1.length < 6) { toast('新密码至少 6 位'); return; }
+  if (n1 !== n2) { toast('两次新密码不一致'); return; }
+
+  var raw;
+  try { raw = JSON.parse(store.read()); } catch (e) { toast('数据异常'); return; }
+
+  deriveKey(oldPw, unb64(raw.kdf.salt), raw.kdf.iterations).then(function (k) {
+    return decryptObj(k, raw.iv, raw.ct).then(function () { return true; });
+  }).then(function () {
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    return deriveKey(n1, salt, KDF_ITER).then(function (nk) {
+      S.key = nk;
+      S.kdf = { algo: 'PBKDF2-SHA256', iterations: KDF_ITER, salt: b64(salt) };
+      return persist();
+    });
+  }).then(function () {
+    closeSheet();
+    toast('主密码已修改 ✓');
+  }).catch(function () {
+    toast('当前密码不正确');
+  });
+}
+
+/* =========================================================
+   导出 / 导入
+   ========================================================= */
+function download(filename, text, mime) {
+  try {
+    var blob = new Blob([text], { type: (mime || 'application/json') + ';charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    return true;
+  } catch (e) { return false; }
+}
+
+function stamp() {
+  var d = new Date(), p = function (n) { return n < 10 ? '0' + n : n; };
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+}
+
+function exportEncrypted() {
+  var raw = store.read();
+  if (!raw) { toast('没有可导出的数据'); return; }
+  var name = '密钥库-加密备份-' + stamp() + '.json';
+  if (NATIVE) {
+    var p = nativeSave(name, raw);
+    if (p) toast('已导出加密备份 ✓\n' + p, 4000);
+    return;
+  }
+  var ok = download(name, raw);
+  toast(ok ? '已导出加密备份 ✓\n请妥善保存该文件' : '导出失败，请尝试复制文本');
+}
+
+function exportPlain() {
+  var data = {
+    app: 'akm', version: VERSION, exportedAt: new Date().toISOString(),
+    entries: S.vault.entries
+  };
+  var text = JSON.stringify(data, null, 2);
+  var name = '密钥库-明文导出-' + stamp() + '.json';
+  if (NATIVE) {
+    var p = nativeSave(name, text);
+    if (p) toast('已导出明文文件 ⚠️ 内含真实密钥\n' + p, 4000);
+    return;
+  }
+  var ok = download(name, text);
+  if (ok) toast('已导出明文文件\n⚠️ 内含真实密钥，注意存放位置');
+  else {
+    copyText(text).then(function (c) { toast(c ? '已复制到剪贴板（明文）' : '导出失败'); });
+  }
+}
+
+function importFile(file) {
+  var reader = new FileReader();
+  reader.onload = function () { importText(String(reader.result || '')); };
+  reader.onerror = function () { toast('读取文件失败'); };
+  reader.readAsText(file);
+}
+
+function importText(txt) {
+    var obj;
+    try { obj = JSON.parse(txt); } catch (e) { toast('文件格式不对，不是 JSON'); return; }
+
+    // 加密备份
+    if (obj.kdf && obj.ct && obj.iv && !obj.entries) {
+      askPasswordThenImport(obj);
+      return;
+    }
+    // 明文
+    var list = obj.entries || (Array.isArray(obj) ? obj : null);
+    if (!list) { toast('没找到密钥条目'); return; }
+    var clean = list.filter(function (e) { return e && (e.name || e.key); });
+    if (!clean.length) { toast('文件里没有有效条目'); return; }
+    mergeEntries(clean);
+}
+
+function askPasswordThenImport(rec) {
+  var body =
+    '<div class="banner"><svg viewBox="0 0 24 24"><path d="M12 8.5v4.5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg>' +
+    '<span>这是一个加密备份，请输入它当时使用的主密码（可能和当前密码不同）。</span></div>' +
+    '<div class="field"><label>备份的主密码</label>' +
+    '<input class="input" id="imp-pw" type="password" placeholder="主密码" autocomplete="off"></div>' +
+    '<div id="imp-msg" class="hint"></div>';
+
+  openSheet('解密备份', body,
+    '<button class="btn" data-act="closesheet">取消</button>' +
+    '<button class="btn btn-primary" data-act="doimport" data-ct="' + esc(rec.ct) + '" data-iv="' + esc(rec.iv) + '" data-salt="' + esc(rec.kdf.salt) + '" data-iter="' + (rec.kdf.iterations || KDF_ITER) + '">解密并导入</button>');
+}
+
+function doImportFromBtn(btn) {
+  var pw = $('#imp-pw').value;
+  if (!pw) { toast('请输入密码'); return; }
+  var msg = $('#imp-msg');
+  msg.textContent = '解密中…';
+  btn.disabled = true;
+  deriveKey(pw, unb64(btn.dataset.salt), Number(btn.dataset.iter) || KDF_ITER)
+    .then(function (k) { return decryptObj(k, btn.dataset.iv, btn.dataset.ct); })
+    .then(function (v) {
+      var vv = normVault(v);
+      if (!vv.entries.length) throw new Error('空备份');
+      mergeEntries(vv.entries);
+    })
+    .catch(function () {
+      msg.textContent = '密码不对或文件损坏';
+      btn.disabled = false;
+    });
+}
+
+/* 首次启动时从本地备份整体恢复（此时尚未解锁任何库） */
+var restoreRec = null;
+
+function openRestore() {
+  var txt = nativeReadBackup();
+  if (!txt) { toast('没有找到本地备份文件'); return; }
+  try { restoreRec = JSON.parse(txt); } catch (e) { toast('备份文件已损坏'); return; }
+  if (!restoreRec || !restoreRec.kdf || !restoreRec.ct) { toast('不是有效的加密备份'); return; }
+
+  openSheet('从备份恢复',
+    '<div class="banner"><svg viewBox="0 0 24 24"><path d="M12 8.5v4.5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg>' +
+    '<span>在本机找到一份自动备份（' + esc(nowStr(restoreRec.updatedAt)) + '）。<br>输入创建这份备份时使用的主密码即可整体恢复。</span></div>' +
+    '<div class="field"><label>备份的主密码</label>' +
+    '<input class="input" id="rs-pw" type="password" placeholder="主密码" autocomplete="off"></div>' +
+    '<div class="hint" id="rs-msg"></div>',
+    '<button class="btn" data-act="closesheet">取消</button>' +
+    '<button class="btn btn-primary" data-act="dorestore">恢复数据</button>');
+}
+
+function doRestore(btn) {
+  var pw = $('#rs-pw').value;
+  if (!pw) { toast('请输入主密码'); return; }
+  if (!restoreRec) return;
+  var rec = restoreRec;
+  btn.disabled = true;
+  $('#rs-msg').textContent = '解密中…';
+  deriveKey(pw, unb64(rec.kdf.salt), rec.kdf.iterations).then(function (k) {
+    return decryptObj(k, rec.iv, rec.ct).then(function (v) {
+      S.key = k;
+      S.kdf = rec.kdf;
+      S.vault = normVault(v);
+      S.vault.__hint = rec.hint || '';
+      S.locked = false;
+      S.lastActive = Date.now();
+      return persist().then(function () {
+        closeSheet();
+        showMain();
+        toast('已恢复 ' + S.vault.entries.length + ' 条密钥 ✓');
+      });
+    });
+  }).catch(function () {
+    $('#rs-msg').textContent = '密码不对，或备份文件已损坏';
+    btn.disabled = false;
+  });
+}
+
+function mergeEntries(list) {
+  var have = S.vault.entries;
+  var sig = function (e) { return (e.name || '') + '|' + (e.platform || '') + '|' + (e.key || ''); };
+  var exist = {};
+  have.forEach(function (e) { exist[sig(e)] = true; });
+
+  var added = 0;
+  var n = 0;
+  list.forEach(function (e) {
+    var item = {
+      id: uid() + (n++),
+      name: e.name || '未命名',
+      platform: e.platform || '',
+      host: e.host || '',
+      url: e.url || '',
+      key: e.key || '',
+      note: e.note || '',
+      tags: Array.isArray(e.tags) ? e.tags.slice(0, 8) : [],
+      favorite: !!e.favorite,
+      expiresAt: e.expiresAt || '',
+      createdAt: e.createdAt || Date.now(),
+      updatedAt: Date.now()
+    };
+    if (exist[sig(item)]) return;
+    exist[sig(item)] = true;
+    added++;
+    have.push(item);
+  });
+
+  persist().then(function () {
+    closeSheet();
+    renderAll();
+    toast(added ? ('已导入 ' + added + ' 条 ✓') : '没有新条目（都已存在）');
+  });
+}
+
+/* =========================================================
+   清空
+   ========================================================= */
+function openWipe() {
+  var body =
+    '<div class="banner danger"><svg viewBox="0 0 24 24"><path d="M12 8.5v4.5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg>' +
+    '<span>将删除本机全部 <b>' + S.vault.entries.length + '</b> 条密钥与主密码设置，且无法撤销。<br>建议先导出加密备份。</span></div>' +
+    '<div class="field"><label>输入「DELETE」确认</label>' +
+    '<input class="input" id="wipe-confirm" placeholder="DELETE" autocapitalize="characters" autocomplete="off"></div>';
+
+  openSheet('清空全部数据', body,
+    '<button class="btn" data-act="closesheet">取消</button>' +
+    '<button class="btn btn-danger" data-act="dowipe">确认清空</button>');
+}
+
+function doWipe() {
+  if (($('#wipe-confirm').value || '').trim().toUpperCase() !== 'DELETE') {
+    toast('请输入 DELETE 确认');
+    return;
+  }
+  store.clear();
+  S.vault = null;
+  S.key = null;
+  S.locked = true;
+  closeSheet();
+  setTimeout(function () { location.reload(); }, 220);
+}
+
+/* =========================================================
+   复制单个密钥
+   ========================================================= */
+function copyEntry(id) {
+  var e = getEntry(id);
+  if (!e || !e.key) { toast('这条还没有填写密钥'); return; }
+  copyText(e.key).then(function (ok) {
+    if (!ok) { toast('复制失败，请长按密钥手动选择'); return; }
+    buzz(9);
+    var sec = S.vault.settings.clearClipboard;
+    toast('已复制「' + (e.name.length > 12 ? e.name.slice(0, 12) + '…' : e.name) + '」' +
+      (sec ? '\n' + sec + ' 秒后自动清空剪贴板' : ''));
+    clearClipboardSoon(sec);
+  });
+}
+
+function copyHost(id) {
+  var e = getEntry(id);
+  if (!e || !e.host) { toast('这条还没有填写 API 主机'); return; }
+  copyText(e.host).then(function (ok) {
+    if (!ok) { toast('复制失败，请长按地址手动选择'); return; }
+    buzz(9);
+    var sec = S.vault.settings.clearClipboard;
+    toast('已复制主机地址\n' + e.host + (sec ? '\n' + sec + ' 秒后自动清空剪贴板' : ''));
+    clearClipboardSoon(sec);
+  });
+}
+
+/* =========================================================
+   事件总控
+   ========================================================= */
+document.addEventListener('click', function (ev) {
+  var el = ev.target.closest ? ev.target.closest('[data-act]') : null;
+  if (!el) return;
+  var act = el.getAttribute('data-act');
+  S.lastActive = Date.now();
+
+  switch (act) {
+    case 'new':
+      openEditor(null);
+      break;
+    case 'open':
+      openDetail(el.getAttribute('data-id'));
+      break;
+    case 'menu':
+      ev.stopPropagation();
+      openDetail(el.getAttribute('data-id'));
+      break;
+    case 'chip': {
+      var t = el.getAttribute('data-tag');
+      S.filter.tag = (S.filter.tag === t) ? '' : t;
+      renderChips(); renderList();
+      break;
+    }
+    case 'qclear':
+      $('#q').value = '';
+      S.filter.q = '';
+      $('#qClear').hidden = true;
+      renderList();
+      break;
+    case 'lock':
+      lockNow(false);
+      break;
+    case 'settings':
+      openSettings();
+      break;
+    case 'closesheet':
+      closeSheet();
+      break;
+    case 'edit':
+      openEditor(el.getAttribute('data-id'));
+      break;
+    case 'save':
+      saveEntry();
+      break;
+    case 'savepw':
+      changePw();
+      break;
+    case 'doimport':
+      doImportFromBtn(el);
+      break;
+    case 'reveal': {
+      var rid = el.getAttribute('data-id');
+      if (S.revealed[rid]) {
+        clearTimeout(S.revealed[rid]);
+        delete S.revealed[rid];
+      } else {
+        S.revealed[rid] = setTimeout(function () {
+          delete S.revealed[rid];
+          if (sheetOpen && S.detailId === rid) openDetail(rid);
+          else renderList();
+        }, 30000);
+      }
+      if (sheetOpen && S.detailId === rid) openDetail(rid);
+      else renderList();
+      break;
+    }
+    case 'copy':
+      copyEntry(el.getAttribute('data-id'));
+      break;
+    case 'copyhost':
+      copyHost(el.getAttribute('data-id'));
+      break;
+    case 'openurl': {
+      var oe = getEntry(el.getAttribute('data-id'));
+      if (oe && oe.url) {
+        var u = safeUrl(oe.url);
+        if (NATIVE) {
+          try { window.AKMBridge.openUrl(u); } catch (err) { window.open(u, '_blank'); }
+        } else {
+          window.open(u, '_blank', 'noopener');
+        }
+      }
+      break;
+    }
+    case 'del': {
+      var did = el.getAttribute('data-id');
+      var de = getEntry(did);
+      if (!de) break;
+      if (window.confirm('删除「' + de.name + '」？此操作不能撤销。')) {
+        S.vault.entries = S.vault.entries.filter(function (x) { return x.id !== did; });
+        persist().then(function () {
+          closeSheet();
+          renderAll();
+          toast('已删除');
+        });
+      }
+      break;
+    }
+    case 'genkey': {
+      var bytes = crypto.getRandomValues(new Uint8Array(32));
+      var s = b64(bytes).replace(/\+/g, '').replace(/\//g, '').replace(/=/g, '').slice(0, 40);
+      $('#f-key').value = s;
+      toast('已生成随机密钥');
+      break;
+    }
+    case 'pastekey':
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function (t) {
+          if (!t) { toast('剪贴板是空的'); return; }
+          $('#f-key').value = t.trim();
+          toast('已粘贴');
+        }).catch(function () { toast('无法读取剪贴板，请手动长按粘贴'); });
+      } else {
+        toast('请长按输入框手动粘贴');
+      }
+      break;
+    case 'addtag': {
+      var tg = el.getAttribute('data-tag');
+      var inp = $('#f-tags');
+      var cur = inp.value.split(/[,，、\s]+/).filter(Boolean);
+      if (cur.indexOf(tg) < 0) cur.push(tg);
+      inp.value = cur.join(' ');
+      break;
+    }
+    case 'togglefav': {
+      var cb = $('#f-fav');
+      if (ev.target !== cb) cb.checked = !cb.checked;
+      break;
+    }
+    case 'seg': {
+      var name = el.getAttribute('data-seg');
+      var val = el.getAttribute('data-val');
+      var parent = el.parentNode;
+      $$('button', parent).forEach(function (b) { b.classList.remove('on'); });
+      el.classList.add('on');
+
+      if (name === 'theme') {
+        try { localStorage.setItem(LS_THEME, val); } catch (e) {}
+        applyTheme();
+      } else if (name === 'sort') {
+        S.filter.sort = val;
+        S.vault.settings.sort = val;
+        persist();
+        renderList();
+      } else if (name === 'lockMinutes') {
+        S.vault.settings.lockMinutes = Number(val);
+        persist();
+      } else if (name === 'clearClipboard') {
+        S.vault.settings.clearClipboard = Number(val);
+        persist();
+      } else if (name === 'autoBackup') {
+        S.vault.settings.autoBackup = (val === 'on');
+        persist().then(function () { openSettings(); });
+        toast(val === 'on' ? '自动备份已开启' : '自动备份已关闭');
+      }
+      break;
+    }
+    case 'changepw':
+      openChangePw();
+      break;
+    case 'export-enc':
+      exportEncrypted();
+      break;
+    case 'export-plain':
+      if (window.confirm('明文导出会把真实密钥写入文件，确定继续？')) exportPlain();
+      break;
+    case 'import':
+      if (NATIVE) {
+        try { window.AKMBridge.pickFile(); } catch (e) { toast('无法打开文件选择器'); }
+      } else {
+        $('#fileIn').click();
+      }
+      break;
+    case 'restore':
+      openRestore();
+      break;
+    case 'dorestore':
+      doRestore(el);
+      break;
+    case 'wipe':
+      openWipe();
+      break;
+    case 'dowipe':
+      doWipe();
+      break;
+    case 'checkupdate':
+      if (NATIVE) {
+        try { window.AKMBridge.openReleases(); } catch (err) {
+          toast('无法打开更新页面');
+        }
+      }
+      break;
+  }
+});
+
+/* 搜索 */
+var qTimer = null;
+$('#q').addEventListener('input', function () {
+  var v = this.value;
+  $('#qClear').hidden = !v;
+  clearTimeout(qTimer);
+  qTimer = setTimeout(function () {
+    S.filter.q = v;
+    renderList();
+  }, 120);
+});
+
+/* 滚动阴影 */
+window.addEventListener('scroll', function () {
+  var h = $('#header');
+  if (!h) return;
+  if (window.scrollY > 4) h.classList.add('scrolled');
+  else h.classList.remove('scrolled');
+}, { passive: true });
+
+/* 文件导入 */
+$('#fileIn').addEventListener('change', function () {
+  var f = this.files && this.files[0];
+  if (f) importFile(f);
+  this.value = '';
+});
+
+/* 返回键关闭面板 */
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && sheetOpen) closeSheet();
+});
+
+/* 关闭面板时清理状态 */
+$('#backdrop').addEventListener('click', function () { closeSheet(); });
+
+/* =========================================================
+   启动
+   ========================================================= */
+(function boot() {
+  var raw = store.read();
+  // 恢复上次排序
+  if (raw) {
+    try {
+      var r = JSON.parse(raw);
+      if (r && r.kdf) { /* 加密状态，设置需解锁后读取 */ }
+    } catch (e) {}
+  }
+  showLock();
+  // 记录排序默认值
+  S.filter.sort = 'updated';
+})();
+
+})();
+</script>
+</body>
+</html>
