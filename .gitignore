@@ -1,0 +1,28 @@
+# 构建产物
+*.apk
+*.aab
+*.apk.idsig
+
+# 签名密钥 —— 绝不能上传！泄露会导致他人可伪造你的应用
+android/keystore/*.jks
+android/keystore/keystore.properties
+
+# Android 构建缓存与中间产物
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# 便携工具链（体积巨大，不入库）
+.toolchain/
+
+# Node 测试依赖
+node_modules/
+
+# 测试临时产物
+_*.js
+_*.png
+_test_backup.json
+
+# 工作区记忆（个人笔记）
+.workbuddy/
