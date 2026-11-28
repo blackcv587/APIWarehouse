@@ -1,0 +1,83 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.akm.keyvault'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.akm.keyvault"
+        // minSdk 29 (Android 10)：MediaStore.Downloads 自 API 29 起提供，
+        // 用它写公共目录可以完全不需要任何存储权限。
+        // 若降到 28 以下，就必须申请 WRITE_EXTERNAL_STORAGE 才能备份——
+        // 本应用的核心承诺之一是「零权限」，因此锁在 29。
+        minSdk 29
+        targetSdk 34
+        versionCode 2
+        versionName "1.1.0"
+    }
+
+    // 签名：若 keystore 存在则自动启用，否则退回 debug 签名（便于本机安装）
+    def ksFile = rootProject.file('keystore/keyvault.jks')
+    def ksProps = new Properties()
+    def ksPropsFile = rootProject.file('keystore/keystore.properties')
+    if (ksPropsFile.exists()) {
+        ksProps.load(new FileInputStream(ksPropsFile))
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile.exists() && ksPropsFile.exists()) {
+                storeFile ksFile
+                storePassword ksProps['storePassword']
+                keyAlias ksProps['keyAlias']
+                keyPassword ksProps['keyPassword']
+                // 三个方案全开：v1 兼容老设备，v2/v3 提供更强的完整性保护
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (ksFile.exists() && ksPropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+            // 保留调试信息便于崩栈定位，但不影响体积
+            debuggable false
+        }
+        debug {
+            applicationIdSuffix ".debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // 资源不压缩，避免 assets 被意外处理
+    androidResources {
+        noCompress 'html'
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/*.kotlin_module', 'META-INF/*.version']
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // 刻意零第三方依赖：只依赖 Android 平台 API
+}
