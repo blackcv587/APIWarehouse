@@ -23,6 +23,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import androidx.fragment.app.FragmentActivity;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -41,7 +43,7 @@ import java.util.Map;
  * 3. 自动备份写入公共 Download/KeyVault/，通过 MediaStore 完成，
  *    Android 10+ 无需任何存储权限。
  */
-public class MainActivity extends Activity {
+public class MainActivity extends FragmentActivity {
 
     /** 前端页面的自定义源，必须是 https 才能拿到安全上下文 */
     private static final String ORIGIN = "https://appassets.androidplatform.net";
@@ -57,6 +59,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private long lastBackPress = 0L;
+    private BiometricHelper biometric;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -95,6 +98,8 @@ public class MainActivity extends Activity {
 
         webView.setWebViewClient(new AssetClient());
         webView.addJavascriptInterface(new Bridge(), "AKMBridge");
+
+        biometric = new BiometricHelper(this);
 
         setContentView(webView);
         webView.loadUrl(ORIGIN + "/" + ENTRY);
@@ -348,6 +353,73 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openReleases() {
             openUrl(RELEASES_URL);
+        }
+
+        /* ================= 指纹 ================= */
+
+        /**
+         * 指纹状态查询。
+         * 返回 "enabled:1|available:0" 形式：
+         *   enabled   0/1 —— 是否已启用（已缓存加密主密码）
+         *   available 0=可用, 11=无硬件, 12=未录入, 其他=不可用
+         */
+        @JavascriptInterface
+        public String biometricStatus() {
+            int enabled = biometric.isEnabled() ? 1 : 0;
+            int available = biometric.canAuthenticate();
+            return "enabled:" + enabled + "|available:" + available;
+        }
+
+        /** 启用指纹：加密并缓存主密码（先弹指纹验证） */
+        @JavascriptInterface
+        public void biometricEnable(final String masterPassword) {
+            if (masterPassword == null || masterPassword.isEmpty()) {
+                callJs("window.AKM_onBiometricEnable(false, -1, '主密码为空')");
+                return;
+            }
+            biometric.enable(masterPassword, new BiometricHelper.Listener() {
+                @Override public void onEnableSuccess() {
+                    callJs("window.AKM_onBiometricEnable(true, 0, '')");
+                }
+                @Override public void onUnlockSuccess(String pwd) {
+                    callJs("window.AKM_onBiometricEnable(true, 0, '')");
+                }
+                @Override public void onCancelled() {
+                    callJs("window.AKM_onBiometricEnable(false, 1, '已取消')");
+                }
+                @Override public void onError(int code, String message) {
+                    callJs("window.AKM_onBiometricEnable(false, " + code + ", "
+                            + JsUtil.quote(message) + ")");
+                }
+            });
+        }
+
+        /** 指纹解锁：验证通过后把主密码回传给前端 */
+        @JavascriptInterface
+        public void biometricUnlock() {
+            biometric.unlock(new BiometricHelper.Listener() {
+                @Override public void onUnlockSuccess(String pwd) {
+                    callJs("window.AKM_onBiometricUnlock(true, "
+                            + JsUtil.quote(pwd) + ")");
+                }
+                @Override public void onEnableSuccess() {}
+                @Override public void onCancelled() {
+                    callJs("window.AKM_onBiometricUnlock(false, '')");
+                }
+                @Override public void onError(int code, String message) {
+                    callJs("window.AKM_onBiometricUnlock(false, '')");
+                    callJs("window.AKM_onNativeMsg(" + JsUtil.quote(
+                            code == -2 ? "指纹已变更，请用主密码登录后重新开启"
+                                    : ("指纹解锁失败：" + message)) + ")");
+                }
+            });
+        }
+
+        /** 关闭指纹：清除缓存的加密主密码与密钥 */
+        @JavascriptInterface
+        public void biometricDisable() {
+            biometric.disable();
+            callJs("window.AKM_onBiometricDisabled()");
         }
     }
 
