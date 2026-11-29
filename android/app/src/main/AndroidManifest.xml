@@ -5,7 +5,11 @@
       刻意不申请 INTERNET 权限。
       应用完全离线：所有资源来自 APK 内部 assets，
       通过 WebView 自定义拦截器以 https 安全上下文提供，不产生任何网络请求。
+
+      USE_BIOMETRIC 是普通级（normal）权限，非危险权限、无需运行时授权，
+      仅用于声明本应用使用生物识别能力。
     -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
         android:allowBackup="false"
