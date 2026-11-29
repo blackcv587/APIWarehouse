@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 密钥库 APK 构建脚本
 #   用法: bash build-apk.sh
-#   产物: 密钥库-v1.1.0.apk（项目根目录）
+#   产物: 密钥库-v1.2.0.apk（项目根目录）
 #
 # 依赖项目内自带的便携工具链（.toolchain/），不污染系统环境。
 # 签名密码从 android/keystore/keystore.properties 读取（该文件已 gitignore，不入库）。
@@ -17,7 +17,7 @@ GRADLE="$TC/gradle-8.7/bin/gradle.bat"
 BT="$ANDROID_HOME/build-tools/34.0.0"
 KS="$ROOT/android/keystore/keyvault.jks"
 KSP="$ROOT/android/keystore/keystore.properties"
-OUT="$ROOT/密钥库-v1.1.0.apk"
+OUT="$ROOT/密钥库-v1.2.0.apk"
 
 # 签名密码从本地 keystore.properties 读取（该文件不入库）
 if [ ! -f "$KSP" ]; then
@@ -55,13 +55,18 @@ rm -f "$TMP" "$OUT.idsig"
 echo "==> 4/5 校验签名"
 "$JAVA_HOME/bin/java" -jar "$BT/lib/apksigner.jar" verify --verbose "$OUT" | sed 's/^/    /'
 
-echo "==> 5/5 校验权限（应为零）"
-PERMS="$("$BT/aapt2.exe" dump permissions "$OUT" | grep -c "uses-permission" || true)"
-if [ "$PERMS" -ne 0 ]; then
-  echo "    !! 检测到 $PERMS 个权限，与零权限设计不符"
+echo "==> 5/5 校验权限（仅允许生物识别普通级权限，禁止联网/存储/通讯录等）"
+# 允许白名单：USE_BIOMETRIC / USE_FINGERPRINT（生物识别，normal 级，无需授权，不联网）
+BAD_PERMS="$("$BT/aapt2.exe" dump permissions "$OUT" \
+  | grep "uses-permission" \
+  | grep -viE "USE_BIOMETRIC|USE_FINGERPRINT" || true)"
+if [ -n "$BAD_PERMS" ]; then
+  echo "    !! 检测到未预期的权限："
+  echo "$BAD_PERMS" | sed 's/^/       /'
   exit 1
 fi
-echo "    零权限 OK"
+echo "    权限合规（仅生物识别普通级权限）"
+"$BT/aapt2.exe" dump permissions "$OUT" | sed 's/^/      /'
 
 echo ""
 echo "完成: $OUT"
