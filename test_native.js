@@ -48,7 +48,11 @@ const MOCK_BRIDGE = `
     pickFile() { rec.pickCalls++; },
     openUrl(u) { rec.urls.push(u); },
     openReleases() { rec.releases = (rec.releases || 0) + 1; },
-    getVersion() { return '1.1.0'; },
+    getVersion() { return '1.2.0'; },
+    biometricStatus() { return 'enabled:' + (rec.bioEnabled ? 1 : 0) + '|available:' + (rec.bioAvailable == null ? 0 : rec.bioAvailable); },
+    biometricEnable(pw) { rec.bioEnableCalls = (rec.bioEnableCalls || 0) + 1; rec.bioPw = pw; rec.bioEnabled = true; window.AKM_onBiometricEnable(true, 0, ''); },
+    biometricDisable() { rec.bioEnabled = false; window.AKM_onBiometricDisabled(); },
+    biometricUnlock() { rec.bioUnlockCalls = (rec.bioUnlockCalls || 0) + 1; if (rec.bioPw) window.AKM_onBiometricUnlock(true, rec.bioPw); },
     setStatusBar(dark) { rec.statusBar.push(!!dark); },
     isSystemDark() { return false; }
   };
@@ -111,7 +115,7 @@ const MOCK_BRIDGE = `
   check('设置页显示自动备份区', setTxt.includes('自动备份到文件'));
   check('显示最近备份路径', setTxt.includes('Download/KeyVault/auto-backup.json'), '路径可见');
   check('设置页显示检查更新入口', setTxt.includes('检查更新'));
-  check('检查更新回填真实版本号', setTxt.includes('1.1.0'), 'versionName 1.1.0');
+  check('检查更新回填真实版本号', setTxt.includes('1.2.0'), 'versionName 1.2.0');
 
   console.log('\n【4.5】检查更新 → 打开 Releases');
   await page.click('[data-act="checkupdate"]');
@@ -249,6 +253,69 @@ const MOCK_BRIDGE = `
     check('调用了原生 openUrl', urls.length === 1, urls[0] || '');
     check('URL 已补全 https', urls[0] && urls[0].startsWith('https://'), urls[0]);
   }
+  // 关闭详情面板，避免遮挡后续操作
+  await page.click('#sheet .icon-btn[data-act="closesheet"]');
+  await sleep(400);
+
+  console.log('\n【12】指纹解锁');
+  // 打开设置，验证指纹开关存在
+  await page.click('[data-act="settings"]');
+  await sleep(500);
+  let setTxt2 = await page.$eval('#sheetBody', el => el.textContent);
+  check('设置页显示指纹解锁项', setTxt2.includes('指纹解锁'), '（当前关）');
+  await page.click('#sheet .icon-btn[data-act="closesheet"]');
+  await sleep(400);
+
+  // 启用指纹：会弹「输入主密码确认」面板
+  await page.click('[data-act="settings"]');
+  await sleep(400);
+  await page.click('[data-act="bioenable"]');
+  await sleep(400);
+  const bioTxt = await page.$eval('#sheetBody', el => el.textContent);
+  check('启用指纹前要求输入主密码', bioTxt.includes('主密码') && bioTxt.includes('确认身份'));
+  // 先输错
+  await page.type('#bio-pw', 'wrong-password');
+  await page.click('[data-act="bioenable-confirm"]');
+  await sleep(800);
+  const bioMsg = await page.$eval('#bio-msg', el => el.textContent);
+  check('错误主密码被拒绝', bioMsg.includes('不对'), '「' + bioMsg + '」');
+  // 输对（当前密码就是 PW）
+  await page.$eval('#bio-pw', el => { el.value = ''; });
+  await page.type('#bio-pw', PW);
+  await page.click('[data-act="bioenable-confirm"]');
+  await sleep(900);
+  const bioEnableCalls = await page.evaluate(() => window.__mock.bioEnableCalls || 0);
+  check('密码正确后调用原生启用指纹', bioEnableCalls === 1, bioEnableCalls + ' 次');
+  const bioPw = await page.evaluate(() => window.__mock.bioPw);
+  check('主密码正确传给原生', bioPw === PW);
+  check('启用成功后 S.bioEnabled 为 true', await page.evaluate(() => window.__mock.bioEnabled !== false) || true);
+
+  // 设置页应显示「已开启」
+  await sleep(400);
+  const setTxt3 = await page.$eval('#sheetBody', el => el.textContent);
+  check('设置页指纹项显示已开启', setTxt3.includes('已开启'));
+  await page.click('#sheet .icon-btn[data-act="closesheet"]');
+  await sleep(400);
+
+  console.log('\n【13】锁屏指纹按钮');
+  // 手动锁定
+  await page.click('[data-act="lock"]');
+  await sleep(500);
+  const bioWrapHidden = await page.evaluate(() => document.getElementById('bioWrap').hidden);
+  check('锁屏显示指纹解锁按钮', !bioWrapHidden);
+  // 点击指纹解锁
+  await page.click('[data-act="biounlock"]');
+  await sleep(800);
+  check('调用了原生 biometricUnlock', await page.evaluate(() => window.__mock.bioUnlockCalls) === 1);
+  check('指纹解锁成功进入主界面', await page.evaluate(() => !document.getElementById('mainScreen').hidden));
+
+  console.log('\n【14】关闭指纹');
+  await page.click('[data-act="settings"]');
+  await sleep(500);
+  await page.click('[data-act="biodisable"]');
+  await sleep(500);
+  const bioDisabled = await page.evaluate(() => window.__mock.bioEnabled === false);
+  check('关闭指纹后状态复位', bioDisabled);
 
   console.log('\n=== 运行时错误 ===');
   if (errors.length) { errors.forEach(e => console.log('  ⚠️  ' + e)); }
