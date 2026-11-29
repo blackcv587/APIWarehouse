@@ -14,8 +14,8 @@ android {
         // 本应用的核心承诺之一是「零权限」，因此锁在 29。
         minSdk 29
         targetSdk 34
-        versionCode 2
-        versionName "1.1.0"
+        versionCode 3
+        versionName "1.2.0"
     }
 
     // 签名：若 keystore 存在则自动启用，否则退回 debug 签名（便于本机安装）
@@ -79,5 +79,16 @@ android {
 }
 
 dependencies {
-    // 刻意零第三方依赖：只依赖 Android 平台 API
+    // 生物识别官方库（androidx.biometric）。framework 自带的 BiometricPrompt
+    // 是无参构造器的废弃内部 API，无法正常实例化，必须用 androidx 库。
+    implementation 'androidx.biometric:biometric:1.1.0'
+}
+
+// 统一 kotlin-stdlib 版本，消除 androidx 传递依赖带来的重复类冲突
+configurations.all {
+    resolutionStrategy {
+        force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.20'
+        force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.20'
+        force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.20'
+    }
 }
