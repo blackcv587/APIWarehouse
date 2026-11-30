@@ -255,6 +255,17 @@ input[type="search"]::-webkit-search-decoration{-webkit-appearance:none;display:
   border-radius:10px;padding:7px 8px 7px 11px;
 }
 .hostrow .keytext{color:var(--accent);font-weight:600}
+.keypills{
+  display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;
+}
+.keypill{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:5px 10px;border-radius:8px;font-size:12px;font-weight:600;
+  background:var(--surface);border:1px solid var(--line);color:var(--text-2);
+  cursor:pointer;
+}
+.keypill:active{background:var(--surface-3)}
+.keypill::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
 .keytext{
   flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   font-size:12.5px;color:var(--text-2);letter-spacing:.2px;
@@ -359,6 +370,20 @@ input[type="search"]::-webkit-search-decoration{-webkit-appearance:none;display:
 .keybox .val.hidden-val{color:var(--muted-solid);letter-spacing:2px}
 .keybox-actions{display:flex;gap:8px;margin-top:11px}
 .keybox-actions .btn{flex:1;height:38px;font-size:13px}
+.keybox.multi{margin-top:10px}
+.keylabel-head{font-size:11.5px;font-weight:700;color:var(--muted-solid);letter-spacing:.6px;margin:14px 0 0 4px}
+.key-edit{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+  padding:12px 13px;margin-top:12px;
+}
+.key-edit-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.key-edit-title{font-size:12px;font-weight:700;color:var(--text-2)}
+.key-edit-sep{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:18px;padding-top:14px;border-top:1px dashed var(--line);
+}
+.key-edit-sep span{font-size:12px;font-weight:700;color:var(--muted-solid);letter-spacing:.4px}
+.mini.danger-text{color:var(--danger);border-color:transparent;background:transparent}
 
 /* 设置 */
 .set-group{margin-bottom:22px}
@@ -524,7 +549,7 @@ input[type="search"]::-webkit-search-decoration{-webkit-appearance:none;display:
 var LS_KEY   = 'akm.vault.v1';
 var LS_THEME = 'akm.theme';
 var KDF_ITER = 600000;
-var VERSION  = 1;
+var VERSION  = 2;
 
 /* 原生 App 桥（APK 外壳注入，纯网页打开时为空） */
 var NATIVE = (typeof window.AKMBridge !== 'undefined');
@@ -814,6 +839,23 @@ function persist() {
 function normVault(v) {
   if (!v || typeof v !== 'object') throw new Error('bad vault');
   var st = v.settings || {};
+
+  // 把条目规范化为「服务 + 多密钥」结构。
+  // 兼容 v1：旧条目 e.key 是字符串 → 迁移成 keys:[{label:'',key,note,expiresAt}]
+  function normKey(k, fallbackName) {
+    var label = (typeof k.label === 'string' && k.label) ? k.label : '';
+    // v1 迁移时，若 key 记录没有 label，用空；描述缺失时前端显示「未分组」
+    return {
+      id: k.id || uid(),
+      label: label,
+      key: (typeof k.key === 'string') ? k.key : (typeof k === 'string' ? k : ''),
+      note: k.note || '',
+      expiresAt: k.expiresAt || '',
+      createdAt: k.createdAt || Date.now(),
+      updatedAt: k.updatedAt || Date.now()
+    };
+  }
+
   return {
     version: VERSION,
     createdAt: v.createdAt || Date.now(),
@@ -824,19 +866,25 @@ function normVault(v) {
       autoBackup: st.autoBackup !== false
     },
     entries: (Array.isArray(v.entries) ? v.entries : []).map(function (e) {
+      var keys = [];
+      if (Array.isArray(e.keys) && e.keys.length) {
+        keys = e.keys.map(function (k) { return normKey(k); });
+      } else if (typeof e.key === 'string' || e.key) {
+        // v1 迁移：单 key 条目
+        keys = [normKey({ key: e.key, note: e.note, expiresAt: e.expiresAt })];
+      }
       return {
         id: e.id || uid(),
         name: e.name || '未命名',
         platform: e.platform || '',
         host: e.host || '',
         url: e.url || '',
-        key: e.key || '',
-        note: e.note || '',
+        note: (Array.isArray(e.keys) || !e.key) ? (e.note || '') : '',
         tags: Array.isArray(e.tags) ? e.tags.filter(Boolean).slice(0, 8) : [],
         favorite: !!e.favorite,
-        expiresAt: e.expiresAt || '',
         createdAt: e.createdAt || Date.now(),
-        updatedAt: e.updatedAt || Date.now()
+        updatedAt: e.updatedAt || Date.now(),
+        keys: keys
       };
     })
   };
@@ -1059,7 +1107,7 @@ function filtered() {
   var tag = S.filter.tag;
   if (tag === '__fav') arr = arr.filter(function (e) { return e.favorite; });
   else if (tag === '__exp') arr = arr.filter(function (e) {
-    var st = expState(e);
+    var st = entryExpState(e);
     return st && (st.cls === 'warn' || st.cls === 'danger');
   });
   else if (tag) arr = arr.filter(function (e) { return (e.tags || []).indexOf(tag) >= 0; });
@@ -1067,7 +1115,8 @@ function filtered() {
   var q = S.filter.q.trim().toLowerCase();
   if (q) {
     arr = arr.filter(function (e) {
-      var hay = [e.name, e.platform, e.host, e.note, e.url, (e.tags || []).join(' ')].join(' ').toLowerCase();
+      var keyBits = entryKeys(e).map(function (k) { return k.label + ' ' + k.note; }).join(' ');
+      var hay = [e.name, e.platform, e.host, e.note, e.url, keyBits, (e.tags || []).join(' ')].join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
     });
   }
@@ -1086,13 +1135,29 @@ function filtered() {
 }
 
 function expState(e) {
-  if (!e.expiresAt) return null;
+  if (!e || !e.expiresAt) return null;
   var d = new Date(e.expiresAt + 'T23:59:59');
   if (isNaN(d.getTime())) return null;
   var days = Math.ceil((d.getTime() - Date.now()) / 86400000);
   if (days < 0) return { cls: 'danger', text: '已过期' };
   if (days <= 30) return { cls: 'warn', text: days === 0 ? '今天到期' : days + ' 天后过期' };
   return null;
+}
+
+/* 取条目的密钥数组（保证返回数组） */
+function entryKeys(e) {
+  return (e && Array.isArray(e.keys)) ? e.keys : [];
+}
+
+/* 条目内最早到期的关键 key 状态（用于列表卡片预警） */
+function entryExpState(e) {
+  var st = null;
+  entryKeys(e).forEach(function (k) {
+    var s = expState(k);
+    if (s && (!st || s.cls === 'danger')) st = s;
+    else if (s && s.cls === 'warn' && st && st.cls !== 'danger') st = s;
+  });
+  return st;
 }
 
 function maskKey(k) {
@@ -1114,11 +1179,16 @@ function renderAll() {
 function renderHeader() {
   if (!S.vault) return;
   var n = S.vault.entries.length;
-  var soon = S.vault.entries.filter(function (e) {
-    var st = expState(e); return st && (st.cls === 'warn' || st.cls === 'danger');
-  }).length;
-  var s = n === 0 ? '还没有密钥' : ('共 ' + n + ' 条');
-  if (soon) s += ' · ' + soon + ' 条待关注';
+  var keyN = S.vault.entries.reduce(function (sum, e) { return sum + entryKeys(e).length; }, 0);
+  var soon = 0;
+  S.vault.entries.forEach(function (e) {
+    entryKeys(e).forEach(function (k) {
+      var st = expState(k);
+      if (st && (st.cls === 'warn' || st.cls === 'danger')) soon++;
+    });
+  });
+  var s = n === 0 ? '还没有密钥' : ('共 ' + n + ' 个服务 · ' + keyN + ' 把密钥');
+  if (soon) s += ' · ' + soon + ' 把待关注';
   $('#statLine').textContent = s;
 }
 
@@ -1131,7 +1201,13 @@ function renderChips() {
   });
   var tags = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 12);
   var favN = S.vault.entries.filter(function (e) { return e.favorite; }).length;
-  var expN = S.vault.entries.filter(function (e) { var st = expState(e); return st && (st.cls === 'warn' || st.cls === 'danger'); }).length;
+  var expN = 0;
+  S.vault.entries.forEach(function (e) {
+    entryKeys(e).forEach(function (k) {
+      var st = expState(k);
+      if (st && (st.cls === 'warn' || st.cls === 'danger')) expN++;
+    });
+  });
 
   var html = chipHtml('', '全部', S.vault.entries.length);
   if (favN) html += chipHtml('__fav', '\u2605 收藏', favN);
@@ -1184,9 +1260,8 @@ function renderList() {
 }
 
 function cardHtml(e) {
-  var st = expState(e);
-  var isRevealed = !!S.revealed[e.id];
-  var keyShow = !e.key ? '未填写密钥' : (isRevealed ? e.key : maskKey(e.key));
+  var st = entryExpState(e);
+  var keys = entryKeys(e);
   var tags = '';
 
   if (e.favorite) tags += '<span class="tag accent">\u2605 收藏</span>';
@@ -1195,7 +1270,20 @@ function cardHtml(e) {
 
   var metaBits = [];
   if (e.platform) metaBits.push(esc(e.platform));
-  if (e.note) metaBits.push(esc(e.note.length > 26 ? e.note.slice(0, 26) + '…' : e.note));
+  var keyCount = keys.length;
+  if (keyCount) metaBits.push(keyCount + ' 把密钥');
+
+  // 密钥分组胶囊：显示每把 key 的分组描述
+  var keyPills = '';
+  if (keyCount) {
+    keyPills = '<div class="keypills">';
+    keys.forEach(function (k) {
+      var lbl = k.label || '未分组';
+      keyPills += '<span class="keypill" data-act="copykey" data-id="' + esc(e.id) + '" data-kid="' + esc(k.id) + '" title="复制 ' + esc(lbl) + ' 的密钥">' +
+        esc(lbl) + ' · 复制</span>';
+    });
+    keyPills += '</div>';
+  }
 
   return '<article class="card fadein" data-act="open" data-id="' + esc(e.id) + '">' +
     '<div class="card-head">' +
@@ -1213,12 +1301,7 @@ function cardHtml(e) {
         '<button class="mini" data-act="copyhost" data-id="' + esc(e.id) + '">' +
           '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.4"/><path d="M15 5.6A2.6 2.6 0 0 0 12.4 3H6.6A2.6 2.6 0 0 0 4 5.6v5.8A2.6 2.6 0 0 0 6.6 14"/></svg>复制地址</button>' +
       '</div>' : '') +
-    '<div class="keyrow">' +
-      '<code class="keytext' + (e.key ? '' : ' empty') + '">' + esc(keyShow) + '</code>' +
-      (e.key ? '<button class="mini" data-act="reveal" data-id="' + esc(e.id) + '">' + (isRevealed ? '隐藏' : '显示') + '</button>' : '') +
-      '<button class="mini primary" data-act="copy" data-id="' + esc(e.id) + '">' +
-        '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.4"/><path d="M15 5.6A2.6 2.6 0 0 0 12.4 3H6.6A2.6 2.6 0 0 0 4 5.6v5.8A2.6 2.6 0 0 0 6.6 14"/></svg>复制</button>' +
-    '</div>' +
+    (keyPills ? keyPills : '<div class="keyrow"><code class="keytext empty">尚未添加密钥</code></div>') +
     (tags ? '<div class="tagsrow">' + tags + '</div>' : '') +
   '</article>';
 }
@@ -1263,12 +1346,38 @@ function openDetail(id) {
   if (!e) return;
   S.detailId = id;
   S.editingId = null;
-  var st = expState(e);
-  var revealed = !!S.revealed[id];
+  var st = entryExpState(e);
   var tagsHtml = '';
   if (e.favorite) tagsHtml += '<span class="tag accent">\u2605 收藏</span>';
   if (st) tagsHtml += '<span class="tag ' + st.cls + '">' + esc(st.text) + '</span>';
   (e.tags || []).forEach(function (t) { tagsHtml += '<span class="tag">#' + esc(t) + '</span>'; });
+
+  var keys = entryKeys(e);
+
+  // 每个 key 一个区块，含分组描述、值、单独复制/显示
+  var keyBoxes = keys.map(function (k, idx) {
+    var revealed = !!S.revealed[k.id];
+    var stk = expState(k);
+    var labelHtml = '<div class="lab"><span>' +
+      (k.label ? esc(k.label) : '未分组') +
+      (idx === 0 ? '' : '') + '</span>' +
+      '<button class="mini" data-act="reveal" data-id="' + esc(e.id) + '" data-kid="' + esc(k.id) + '">' + (revealed ? '隐藏' : '显示') + '</button>' +
+      '</div>';
+    var valHtml = '<div class="val' + (revealed ? '' : ' hidden-val') + '">' +
+      (k.key ? esc(revealed ? k.key : maskKey(k.key)) : '（未填写）') + '</div>';
+    var expHtml = (k.expiresAt ? '<div class="kv-row"><div class="kv-k">有效期</div><div class="kv-v">' + esc(k.expiresAt) + (stk ? ' <span class="tag ' + stk.cls + '">' + esc(stk.text) + '</span>' : '') + '</div></div>' : '');
+    var noteHtml = (k.note ? '<div class="kv-row"><div class="kv-k">备注</div><div class="kv-v">' + esc(k.note) + '</div></div>' : '');
+    return '<div class="keybox' + (keys.length > 1 ? ' multi' : '') + '">' +
+      labelHtml + valHtml + expHtml + noteHtml +
+      '<div class="keybox-actions">' +
+        '<button class="btn btn-primary" data-act="copykey" data-id="' + esc(e.id) + '" data-kid="' + esc(k.id) + '">复制密钥</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  if (!keys.length) {
+    keyBoxes = '<div class="keybox"><div class="val" style="color:var(--muted-solid)">尚未添加密钥，点下方「编辑」添加</div></div>';
+  }
 
   var body =
     '<div class="detail-hero">' +
@@ -1280,21 +1389,18 @@ function openDetail(id) {
       (tagsHtml ? '<div class="tagsrow" style="margin-top:10px">' + tagsHtml + '</div>' : '') +
     '</div>' +
 
-    '<div class="keybox">' +
-      '<div class="lab"><span>API KEY</span>' +
-        '<button class="mini" data-act="reveal" data-id="' + esc(id) + '" data-from="detail">' + (revealed ? '隐藏' : '显示') + '</button>' +
-      '</div>' +
-      '<div class="val' + (revealed ? '' : ' hidden-val') + '">' + (e.key ? esc(revealed ? e.key : maskKey(e.key)) : '（未填写）') + '</div>' +
-      '<div class="keybox-actions">' +
-        '<button class="btn btn-primary" data-act="copy" data-id="' + esc(id) + '">复制密钥</button>' +
-        (e.url ? '<button class="btn" data-act="openurl" data-id="' + esc(id) + '">打开网站</button>' : '') +
-      '</div>' +
-    '</div>' +
+    (e.host ? '<div class="hostrow" style="margin-bottom:12px">' +
+      '<code class="keytext host">' + esc(e.host) + '</code>' +
+      '<button class="mini" data-act="copyhost" data-id="' + esc(e.id) + '">复制地址</button>' +
+    '</div>' : '') +
+
+    '<div class="keylabel-head">' + (keys.length > 1 ? keys.length + ' 把密钥' : 'API KEY') + '</div>' +
+    keyBoxes +
+
+    (e.url ? '<button class="btn" data-act="openurl" data-id="' + esc(e.id) + '" style="margin-top:12px">打开网站</button>' : '') +
 
     '<div class="kv">' +
-      (e.host ? '<div class="kv-row"><div class="kv-k">API 主机</div><div class="kv-v"><code style="word-break:break-all">' + esc(e.host) + '</code> <button class="mini" data-act="copyhost" data-id="' + esc(id) + '" style="margin-top:2px">复制地址</button></div></div>' : '') +
-      (e.note ? '<div class="kv-row"><div class="kv-k">备注</div><div class="kv-v">' + esc(e.note) + '</div></div>' : '') +
-      (e.expiresAt ? '<div class="kv-row"><div class="kv-k">有效期</div><div class="kv-v">' + esc(e.expiresAt) + (st ? ' <span class="tag ' + st.cls + '">' + esc(st.text) + '</span>' : '') + '</div></div>' : '') +
+      (e.note ? '<div class="kv-row"><div class="kv-k">服务备注</div><div class="kv-v">' + esc(e.note) + '</div></div>' : '') +
       '<div class="kv-row"><div class="kv-k">添加于</div><div class="kv-v">' + esc(nowStr(e.createdAt)) + '</div></div>' +
       '<div class="kv-row"><div class="kv-k">更新于</div><div class="kv-v">' + esc(nowStr(e.updatedAt)) + '</div></div>' +
     '</div>';
@@ -1303,7 +1409,7 @@ function openDetail(id) {
     '<button class="btn" data-act="del" data-id="' + esc(id) + '">删除</button>' +
     '<button class="btn btn-primary" data-act="edit" data-id="' + esc(id) + '">编辑</button>';
 
-  openSheet('密钥详情', body, foot);
+  openSheet('服务详情', body, foot);
 }
 
 function safeUrl(u) {
@@ -1320,9 +1426,10 @@ function openEditor(id) {
   var e = id ? getEntry(id) : null;
   var isNew = !e;
   var d = e || {
-    name: '', platform: '', host: '', url: '', key: '', note: '',
-    tags: [], favorite: false, expiresAt: ''
+    name: '', platform: '', host: '', url: '', note: '',
+    tags: [], favorite: false, keys: []
   };
+  var dKeys = entryKeys(e);
 
   S.detailId = null;
   S.editingId = id || null;
@@ -1333,28 +1440,47 @@ function openEditor(id) {
     return '<button type="button" data-act="addtag" data-tag="' + esc(t) + '">#' + esc(t) + '</button>';
   }).join('');
 
+  // 渲染密钥编辑区（动态可增删）
+  function keyEditorHtml(k) {
+    k = k || { id: '', label: '', key: '', note: '', expiresAt: '' };
+    return '<div class="key-edit" data-keyblock data-kid="' + esc(k.id || '') + '">' +
+      '<div class="key-edit-head">' +
+        '<span class="key-edit-title">密钥 #<span class="keyidx"></span></span>' +
+        '<button type="button" class="mini danger-text" data-act="delkey">移除</button>' +
+      '</div>' +
+      '<div class="field"><label>分组描述</label>' +
+        '<input class="input k-label" placeholder="例如：生产环境、测试账号、张三的项目" value="' + esc(k.label) + '" maxlength="40"></div>' +
+      '<div class="field"><label>API Key <span style="color:var(--danger)">*</span></label>' +
+        '<textarea class="input mono k-key" rows="2" placeholder="sk-..." spellcheck="false" autocapitalize="off" autocomplete="off">' + esc(k.key) + '</textarea>' +
+        '<div class="tagpick" style="margin-top:8px">' +
+          '<button type="button" data-act="genkey">随机生成</button>' +
+          '<button type="button" data-act="pastekey">从剪贴板粘贴</button>' +
+        '</div></div>' +
+      '<div class="field"><label>到期日（可选）</label>' +
+        '<input class="input k-exp" type="date" value="' + esc(k.expiresAt) + '"></div>' +
+      '<div class="field"><label>备注</label>' +
+        '<textarea class="input k-note" rows="1" placeholder="用途、额度、关联账号…" maxlength="300">' + esc(k.note) + '</textarea></div>' +
+    '</div>';
+  }
+
+  var keysHtml = dKeys.length
+    ? dKeys.map(keyEditorHtml).join('')
+    : keyEditorHtml({ label: '', key: '', note: '', expiresAt: '' });
+
   var body =
     '<form id="entryForm" autocomplete="off" onsubmit="return false">' +
       '<div class="field">' +
-        '<label for="f-name">名称 <span style="color:var(--danger)">*</span></label>' +
-        '<input class="input" id="f-name" placeholder="例如：OpenAI 主账号" value="' + esc(d.name) + '" maxlength="60">' +
+        '<label for="f-name">服务名称 <span style="color:var(--danger)">*</span></label>' +
+        '<input class="input" id="f-name" placeholder="例如：OpenAI" value="' + esc(d.name) + '" maxlength="60">' +
       '</div>' +
       '<div class="field">' +
-        '<label for="f-platform">平台 / 网站</label>' +
+        '<label for="f-platform">平台</label>' +
         '<input class="input" id="f-platform" placeholder="例如：OpenAI、阿里云、聚合数据" value="' + esc(d.platform) + '" maxlength="40">' +
       '</div>' +
       '<div class="field">' +
-        '<label for="f-host">API 主机（接口地址）</label>' +
+        '<label for="f-host">API 主机（调用地址）</label>' +
         '<input class="input mono" id="f-host" placeholder="例如：https://api.openai.com" value="' + esc(d.host) + '" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off">' +
-        '<div class="hint">填了之后主界面就能一键复制，方便粘到别的软件里配置</div>' +
-      '</div>' +
-      '<div class="field">' +
-        '<label for="f-key">API Key <span style="color:var(--danger)">*</span></label>' +
-        '<textarea class="input mono" id="f-key" rows="2" placeholder="sk-..." spellcheck="false" autocapitalize="off" autocomplete="off">' + esc(d.key) + '</textarea>' +
-        '<div class="tagpick" style="margin-top:8px">' +
-          '<button type="button" data-act="genkey">随机生成一个</button>' +
-          '<button type="button" data-act="pastekey">从剪贴板粘贴</button>' +
-        '</div>' +
+        '<div class="hint">同一个地址可添加多把密钥，下面用「分组描述」区分</div>' +
       '</div>' +
       '<div class="field">' +
         '<label for="f-url">网站地址（可选）</label>' +
@@ -1365,13 +1491,14 @@ function openEditor(id) {
         '<input class="input" id="f-tags" placeholder="例如：付费 生产 主力" value="' + esc((d.tags || []).join(' ')) + '">' +
         (tagChips ? '<div class="tagpick">' + tagChips + '</div>' : '') +
       '</div>' +
-      '<div class="field">' +
-        '<label for="f-exp">到期日（可选，用于提醒）</label>' +
-        '<input class="input" id="f-exp" type="date" value="' + esc(d.expiresAt) + '">' +
-      '</div>' +
-      '<div class="field">' +
-        '<label for="f-note">备注</label>' +
-        '<textarea class="input" id="f-note" rows="2" placeholder="额度、用途、关联账号…" maxlength="300">' + esc(d.note) + '</textarea>' +
+
+      '<div class="key-edit-sep"><span>密钥列表</span>' +
+        '<button type="button" class="mini primary" data-act="addkey">+ 添加密钥</button></div>' +
+      '<div id="keysBox">' + keysHtml + '</div>' +
+
+      '<div class="field" style="margin-top:14px">' +
+        '<label for="f-note">服务备注</label>' +
+        '<textarea class="input" id="f-note" rows="2" placeholder="这个服务整体的说明…" maxlength="300">' + esc(d.note) + '</textarea>' +
       '</div>' +
       '<div class="set-item" style="margin-bottom:0" data-act="togglefav">' +
         '<div class="si-body"><div class="si-title">标记为收藏</div>' +
@@ -1383,8 +1510,18 @@ function openEditor(id) {
   var foot = '<button class="btn" data-act="closesheet">取消</button>' +
     '<button class="btn btn-primary" data-act="save">' + (isNew ? '保存' : '保存修改') + '</button>';
 
-  openSheet(isNew ? '添加密钥' : '编辑密钥', body, foot);
+  openSheet(isNew ? '添加服务' : '编辑服务', body, foot);
+  renumberKeyBlocks();
   if (isNew) setTimeout(function () { try { $('#f-name').focus(); } catch (err) {} }, 320);
+}
+
+/* 重排密钥块序号 */
+function renumberKeyBlocks() {
+  var blocks = document.querySelectorAll('#keysBox [data-keyblock]');
+  blocks.forEach(function (b, i) {
+    var t = b.querySelector('.keyidx');
+    if (t) t.textContent = (i + 1);
+  });
 }
 
 function getEntry(id) {
@@ -1402,34 +1539,79 @@ function readForm() {
     t = t.replace(/^#/, '').trim();
     if (t && tags.indexOf(t) < 0 && tags.length < 8) tags.push(t.slice(0, 14));
   });
+
+  // 读取所有密钥块
+  var keys = [];
+  var blocks = document.querySelectorAll('#keysBox [data-keyblock]');
+  blocks.forEach(function (b) {
+    var label = (b.querySelector('.k-label').value || '').trim();
+    var key = (b.querySelector('.k-key').value || '').trim();
+    var note = (b.querySelector('.k-note').value || '').trim();
+    var expiresAt = b.querySelector('.k-exp').value || '';
+    var kid = b.getAttribute('data-kid') || '';
+    if (label || key) {
+      keys.push({ id: kid, label: label, key: key, note: note, expiresAt: expiresAt });
+    }
+  });
+
   return {
     name: ($('#f-name').value || '').trim(),
     platform: ($('#f-platform').value || '').trim(),
     host: ($('#f-host').value || '').trim(),
     url: ($('#f-url').value || '').trim(),
-    key: ($('#f-key').value || '').trim(),
     note: ($('#f-note').value || '').trim(),
     tags: tags,
     favorite: $('#f-fav').checked,
-    expiresAt: $('#f-exp').value || ''
+    keys: keys
   };
 }
 
 function saveEntry() {
   var data = readForm();
-  if (!data.name) { toast('给这条密钥起个名字吧'); $('#f-name').focus(); return; }
-  if (!data.key) { toast('还没有填 API Key'); $('#f-key').focus(); return; }
+  if (!data.name) { toast('给这个服务起个名字吧'); $('#f-name').focus(); return; }
+  // 至少一把有效密钥
+  var validKeys = data.keys.filter(function (k) { return k.key; });
+  if (!validKeys.length) { toast('至少填写一把 API Key'); return; }
 
   var isNew = !S.editingId;
   if (isNew) {
     data.id = uid();
     data.createdAt = Date.now();
     data.updatedAt = Date.now();
+    // 为每把 key 分配 id
+    data.keys = validKeys.map(function (k) {
+      k.id = uid();
+      k.createdAt = Date.now();
+      k.updatedAt = Date.now();
+      return k;
+    });
     S.vault.entries.push(data);
   } else {
     var e = getEntry(S.editingId);
     if (!e) return;
-    Object.keys(data).forEach(function (k) { e[k] = data[k]; });
+    var oldById = {};
+    entryKeys(e).forEach(function (k) { oldById[k.id] = k; });
+
+    e.name = data.name;
+    e.platform = data.platform;
+    e.host = data.host;
+    e.url = data.url;
+    e.note = data.note;
+    e.tags = data.tags;
+    e.favorite = data.favorite;
+    // 重建 keys：保留旧 key 的 id/时间戳（能匹配上的），新 key 分配新 id
+    e.keys = validKeys.map(function (k) {
+      var old = oldById[k.id];
+      return {
+        id: old ? old.id : uid(),
+        label: k.label,
+        key: k.key,
+        note: k.note,
+        expiresAt: k.expiresAt,
+        createdAt: old ? old.createdAt : Date.now(),
+        updatedAt: Date.now()
+      };
+    });
     e.updatedAt = Date.now();
   }
 
@@ -1720,7 +1902,12 @@ function importText(txt) {
     // 明文
     var list = obj.entries || (Array.isArray(obj) ? obj : null);
     if (!list) { toast('没找到密钥条目'); return; }
-    var clean = list.filter(function (e) { return e && (e.name || e.key); });
+    var clean = list.filter(function (e) {
+      if (!e) return false;
+      if (e.name) return true;
+      if (e.key) return true;
+      return Array.isArray(e.keys) && e.keys.some(function (k) { return k && (k.key || k.label); });
+    });
     if (!clean.length) { toast('文件里没有有效条目'); return; }
     mergeEntries(clean);
 }
@@ -1845,27 +2032,19 @@ function doRestore(btn) {
 
 function mergeEntries(list) {
   var have = S.vault.entries;
-  var sig = function (e) { return (e.name || '') + '|' + (e.platform || '') + '|' + (e.key || ''); };
+  var sig = function (e) {
+    var keys = entryKeys(e).map(function (k) { return k.key; }).join('|');
+    return (e.name || '') + '|' + (e.host || '') + '|' + keys;
+  };
   var exist = {};
   have.forEach(function (e) { exist[sig(e)] = true; });
 
   var added = 0;
   var n = 0;
   list.forEach(function (e) {
-    var item = {
-      id: uid() + (n++),
-      name: e.name || '未命名',
-      platform: e.platform || '',
-      host: e.host || '',
-      url: e.url || '',
-      key: e.key || '',
-      note: e.note || '',
-      tags: Array.isArray(e.tags) ? e.tags.slice(0, 8) : [],
-      favorite: !!e.favorite,
-      expiresAt: e.expiresAt || '',
-      createdAt: e.createdAt || Date.now(),
-      updatedAt: Date.now()
-    };
+    // 规范化单条（复用 normVault 的单条逻辑：把旧 key 转成 keys）
+    var item = normVault({ entries: [e] }).entries[0];
+    item.id = uid() + (n++);
     if (exist[sig(item)]) return;
     exist[sig(item)] = true;
     added++;
@@ -1917,12 +2096,34 @@ function doWipe() {
    ========================================================= */
 function copyEntry(id) {
   var e = getEntry(id);
-  if (!e || !e.key) { toast('这条还没有填写密钥'); return; }
-  copyText(e.key).then(function (ok) {
+  var ks = entryKeys(e);
+  if (!e || !ks.length) { toast('这个服务还没有密钥'); return; }
+  // 兼容：单 key 直接复制；多 key 复制第一把
+  var k = ks[0];
+  copyText(k.key).then(function (ok) {
     if (!ok) { toast('复制失败，请长按密钥手动选择'); return; }
     buzz(9);
     var sec = S.vault.settings.clearClipboard;
     toast('已复制「' + (e.name.length > 12 ? e.name.slice(0, 12) + '…' : e.name) + '」' +
+      (sec ? '\n' + sec + ' 秒后自动清空剪贴板' : ''));
+    clearClipboardSoon(sec);
+  });
+}
+
+/* 按 key id 复制某一把密钥 */
+function copyKey(id, kid) {
+  var e = getEntry(id);
+  if (!e) return;
+  var k = null;
+  entryKeys(e).forEach(function (x) { if (x.id === kid) k = x; });
+  if (!k) { toast('没找到这把密钥'); return; }
+  if (!k.key) { toast('这把密钥还没填写'); return; }
+  copyText(k.key).then(function (ok) {
+    if (!ok) { toast('复制失败，请长按密钥手动选择'); return; }
+    buzz(9);
+    var sec = S.vault.settings.clearClipboard;
+    var lbl = (k.label ? '「' + k.label + '」' : e.name);
+    toast('已复制 ' + lbl + ' 的密钥' +
       (sec ? '\n' + sec + ' 秒后自动清空剪贴板' : ''));
     clearClipboardSoon(sec);
   });
@@ -1995,12 +2196,15 @@ document.addEventListener('click', function (ev) {
       break;
     case 'reveal': {
       var rid = el.getAttribute('data-id');
-      if (S.revealed[rid]) {
-        clearTimeout(S.revealed[rid]);
-        delete S.revealed[rid];
+      var rkid = el.getAttribute('data-kid');
+      // 多密钥时代用 key id 作为显示状态键
+      var rkey = rkid || rid;
+      if (S.revealed[rkey]) {
+        clearTimeout(S.revealed[rkey]);
+        delete S.revealed[rkey];
       } else {
-        S.revealed[rid] = setTimeout(function () {
-          delete S.revealed[rid];
+        S.revealed[rkey] = setTimeout(function () {
+          delete S.revealed[rkey];
           if (sheetOpen && S.detailId === rid) openDetail(rid);
           else renderList();
         }, 30000);
@@ -2012,9 +2216,50 @@ document.addEventListener('click', function (ev) {
     case 'copy':
       copyEntry(el.getAttribute('data-id'));
       break;
+    case 'copykey':
+      copyKey(el.getAttribute('data-id'), el.getAttribute('data-kid'));
+      break;
     case 'copyhost':
       copyHost(el.getAttribute('data-id'));
       break;
+    case 'addkey': {
+      // 追加一个空白密钥块
+      var box = document.getElementById('keysBox');
+      if (!box) break;
+      var div = document.createElement('div');
+      div.className = 'key-edit';
+      div.setAttribute('data-keyblock', '');
+      div.setAttribute('data-kid', '');
+      div.innerHTML =
+        '<div class="key-edit-head"><span class="key-edit-title">密钥 #<span class="keyidx"></span></span>' +
+        '<button type="button" class="mini danger-text" data-act="delkey">移除</button></div>' +
+        '<div class="field"><label>分组描述</label>' +
+        '<input class="input k-label" placeholder="例如：生产环境、测试账号、张三的项目" maxlength="40"></div>' +
+        '<div class="field"><label>API Key <span style="color:var(--danger)">*</span></label>' +
+        '<textarea class="input mono k-key" rows="2" placeholder="sk-..." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>' +
+        '<div class="tagpick" style="margin-top:8px">' +
+        '<button type="button" data-act="genkey">随机生成</button>' +
+        '<button type="button" data-act="pastekey">从剪贴板粘贴</button></div></div>' +
+        '<div class="field"><label>到期日（可选）</label>' +
+        '<input class="input k-exp" type="date"></div>' +
+        '<div class="field"><label>备注</label>' +
+        '<textarea class="input k-note" rows="1" placeholder="用途、额度、关联账号…" maxlength="300"></textarea></div>';
+      box.appendChild(div);
+      renumberKeyBlocks();
+      break;
+    }
+    case 'delkey': {
+      var blk = el.closest('[data-keyblock]');
+      if (!blk) break;
+      var box = document.getElementById('keysBox');
+      if (box && box.querySelectorAll('[data-keyblock]').length <= 1) {
+        toast('至少保留一把密钥');
+        break;
+      }
+      blk.parentNode.removeChild(blk);
+      renumberKeyBlocks();
+      break;
+    }
     case 'openurl': {
       var oe = getEntry(el.getAttribute('data-id'));
       if (oe && oe.url) {
@@ -2044,21 +2289,27 @@ document.addEventListener('click', function (ev) {
     case 'genkey': {
       var bytes = crypto.getRandomValues(new Uint8Array(32));
       var s = b64(bytes).replace(/\+/g, '').replace(/\//g, '').replace(/=/g, '').slice(0, 40);
-      $('#f-key').value = s;
-      toast('已生成随机密钥');
+      var blk = el.closest('[data-keyblock]');
+      var ta = blk ? blk.querySelector('.k-key') : null;
+      if (ta) { ta.value = s; toast('已生成随机密钥'); }
+      else toast('请先在密钥块中使用');
       break;
     }
-    case 'pastekey':
+    case 'pastekey': {
+      var blk2 = el.closest('[data-keyblock]');
+      var ta2 = blk2 ? blk2.querySelector('.k-key') : null;
+      if (!ta2) { toast('请先在密钥块中使用'); break; }
       if (navigator.clipboard && navigator.clipboard.readText) {
         navigator.clipboard.readText().then(function (t) {
           if (!t) { toast('剪贴板是空的'); return; }
-          $('#f-key').value = t.trim();
+          ta2.value = t.trim();
           toast('已粘贴');
         }).catch(function () { toast('无法读取剪贴板，请手动长按粘贴'); });
       } else {
         toast('请长按输入框手动粘贴');
       }
       break;
+    }
     case 'addtag': {
       var tg = el.getAttribute('data-tag');
       var inp = $('#f-tags');
