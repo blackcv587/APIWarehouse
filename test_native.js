@@ -48,7 +48,7 @@ const MOCK_BRIDGE = `
     pickFile() { rec.pickCalls++; },
     openUrl(u) { rec.urls.push(u); },
     openReleases() { rec.releases = (rec.releases || 0) + 1; },
-    getVersion() { return '1.2.0'; },
+    getVersion() { return '1.3.0'; },
     biometricStatus() { return 'enabled:' + (rec.bioEnabled ? 1 : 0) + '|available:' + (rec.bioAvailable == null ? 0 : rec.bioAvailable); },
     biometricEnable(pw) { rec.bioEnableCalls = (rec.bioEnableCalls || 0) + 1; rec.bioPw = pw; rec.bioEnabled = true; window.AKM_onBiometricEnable(true, 0, ''); },
     biometricDisable() { rec.bioEnabled = false; window.AKM_onBiometricDisabled(); },
@@ -102,7 +102,7 @@ const MOCK_BRIDGE = `
   await sleep(300);
   await page.type('#f-name', 'Gemini API');
   await page.type('#f-platform', 'Google AI');
-  await page.type('#f-key', 'AIzaSyTestKey1234567890abcdefghijklm');
+  await page.type('.k-key', 'AIzaSyTestKey1234567890abcdefghijklm');
   await page.click('[data-act="save"]');
   await sleep(700);
   backups = await page.evaluate(() => window.__getBackups().length);
@@ -115,7 +115,7 @@ const MOCK_BRIDGE = `
   check('设置页显示自动备份区', setTxt.includes('自动备份到文件'));
   check('显示最近备份路径', setTxt.includes('Download/KeyVault/auto-backup.json'), '路径可见');
   check('设置页显示检查更新入口', setTxt.includes('检查更新'));
-  check('检查更新回填真实版本号', setTxt.includes('1.2.0'), 'versionName 1.2.0');
+  check('检查更新回填真实版本号', setTxt.includes('1.3.0'), 'versionName 1.3.0');
 
   console.log('\n【4.5】检查更新 → 打开 Releases');
   await page.click('[data-act="checkupdate"]');
@@ -226,7 +226,7 @@ const MOCK_BRIDGE = `
   await page.waitForSelector('#entryForm');
   await sleep(300);
   await page.type('#f-name', 'Claude API');
-  await page.type('#f-key', 'sk-ant-test-000111222333');
+  await page.type('.k-key', 'sk-ant-test-000111222333');
   await page.click('[data-act="save"]');
   await sleep(700);
   check('备份失败时条目仍保存成功', (await page.$eval('#list', el => el.textContent)).includes('Claude API'));
