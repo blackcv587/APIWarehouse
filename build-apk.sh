@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 密钥库 APK 构建脚本
 #   用法: bash build-apk.sh
-#   产物: 密钥库-v1.2.0.apk（项目根目录）
+#   产物: 密钥库-v1.3.0.apk（项目根目录）
 #
 # 依赖项目内自带的便携工具链（.toolchain/），不污染系统环境。
 # 签名密码从 android/keystore/keystore.properties 读取（该文件已 gitignore，不入库）。
@@ -17,7 +17,7 @@ GRADLE="$TC/gradle-8.7/bin/gradle.bat"
 BT="$ANDROID_HOME/build-tools/34.0.0"
 KS="$ROOT/android/keystore/keyvault.jks"
 KSP="$ROOT/android/keystore/keystore.properties"
-OUT="$ROOT/密钥库-v1.2.0.apk"
+OUT="$ROOT/密钥库-v1.3.0.apk"
 
 # 签名密码从本地 keystore.properties 读取（该文件不入库）
 if [ ! -f "$KSP" ]; then
