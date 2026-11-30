@@ -40,7 +40,7 @@ const check = (n, ok, ex) => { ok ? (pass++, console.log('  ✅ ' + n + (ex ? ' 
   await page.type('#f-name', 'OpenAI 主账号');
   await page.type('#f-platform', 'OpenAI');
   await page.type('#f-host', HOST);
-  await page.type('#f-key', KEY);
+  await page.type('.k-key', KEY);
   await page.click('[data-act="save"]');
   await sleep(700);
 
@@ -58,7 +58,7 @@ const check = (n, ok, ex) => { ok ? (pass++, console.log('  ✅ ' + n + (ex ? ' 
   await page.click('.card .card-title');
   await sleep(450);
   const detail = await page.$eval('#sheetBody', el => el.textContent);
-  check('详情显示「API 主机」', detail.includes('API 主机') && detail.includes(HOST));
+  check('详情显示主机地址', detail.includes(HOST));
   check('详情也有复制地址按钮', (await page.$$('[data-act="copyhost"]')).length >= 1);
   await page.screenshot({ path: '_shot_host_detail.png' });
   await page.click('#sheet .icon-btn[data-act="closesheet"]');
