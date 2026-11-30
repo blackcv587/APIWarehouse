@@ -32,7 +32,7 @@ async function addEntry(page, e) {
   await sleep(350);
   await page.type('#f-name', e.name);
   await page.type('#f-platform', e.platform);
-  await page.type('#f-key', e.key);
+  await page.type('.k-key', e.key);
   await page.type('#f-url', e.url);
   await page.type('#f-tags', e.tags.join(' '));
   await page.click('[data-act="save"]');
@@ -54,7 +54,7 @@ async function addEntry(page, e) {
   console.log('\n【A】建立测试数据');
   await createVault(page);
   for (const e of ENTRIES) await addEntry(page, e);
-  check('两条记录已建立', (await page.$eval('#statLine', el => el.textContent)).includes('2 条'));
+  check('两条记录已建立', (await page.$eval('#statLine', el => el.textContent)).includes('2 个服务'));
 
   console.log('\n【B】导出加密备份');
   const raw = await page.evaluate(() => localStorage.getItem('akm.vault.v1'));
@@ -105,7 +105,7 @@ async function addEntry(page, e) {
   const cards = await page.$$('.card .card-title');
   await cards[0].click();
   await sleep(450);
-  await page.click('[data-act="reveal"][data-from="detail"]');
+  await page.click('[data-act="reveal"][data-kid]:not([data-kid=""])');
   await sleep(350);
   const detail = await page.$eval('#sheetBody', el => el.textContent);
   const found = ENTRIES.some(e => detail.includes(e.key));
@@ -126,7 +126,7 @@ async function addEntry(page, e) {
   await sleep(1500);
   const t = await page.$eval('#toast', el => el.textContent);
   check('重复条目被识别并跳过', t.includes('都已存在') || t.includes('没有新条目'), '「' + t + '」');
-  check('总数仍为 2', (await page.$eval('#statLine', el => el.textContent)).includes('2 条'));
+  check('总数仍为 2', (await page.$eval('#statLine', el => el.textContent)).includes('2 个服务'));
 
   console.log('\n=== 运行时错误 ===');
   errors.length ? errors.forEach(e => console.log('  ⚠️  ' + e)) : console.log('  ✅ 无');
